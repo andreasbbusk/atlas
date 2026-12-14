@@ -1,19 +1,242 @@
+@font-face {
+  font-family: Anybody;
+  font-weight: 100 900;
+  font-stretch: 50% 150%;
+  src: url('/fonts/anybody-latin.woff2');
+  font-display: swap;
+}
+@font-face {
+  font-family: Onest;
+  src: url('/fonts/onest-latin.woff2');
+  font-display: swap;
+}
 * {
+  box-sizing: border-box;
   margin: 0;
   padding: 0;
-  box-sizing: border-box;
 }
+:root {
+  color-scheme: dark;
+  font-family: Onest, sans-serif;
+  background: #03050b;
+  color: #faf9f6;
 
-html, body, #app {
+  scrollbar-width: none;
+}
+::-webkit-scrollbar {
+  display: none;
+}
+button {
+  font: inherit;
+  cursor: pointer;
+  border: none;
+  background: none;
+  pointer-events: auto;
+}
+button:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 4px;
+}
+.stage {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+}
+.sky {
+  content: '';
+  position: absolute;
+  inset: -9% -17% -9% -2%;
+  background: url(/maps/stars_milky_way.jpg) center/cover;
+  filter: brightness(2.45);
+  opacity: 0.87;
+  pointer-events: none;
+  z-index: -1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sky {
+    animation: drift 48s ease-in-out -24s infinite alternate;
+  }
+  .sky.paused {
+    animation-play-state: paused;
+  }
+}
+@keyframes drift {
+  from {
+    translate: 1vw -1vh;
+  }
+  to {
+    translate: -1vw 1vh;
+  }
+}
+.planet,
+canvas,
+.shade {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  overflow: hidden;
-  background: #000;
-  color: #fff;
-  font-family: system-ui, sans-serif;
 }
-
+.planet img {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
 canvas {
-  display: block;
-  outline: none;
+  cursor: grab;
+}
+canvas:active {
+  cursor: grabbing;
+}
+.shade {
+  background:
+    linear-gradient(
+      to bottom,
+      #01020c70,
+      transparent 17%,
+      transparent 73%,
+      #01030cca
+    ),
+    radial-gradient(ellipse at center, transparent 54%, #0307143d);
+  pointer-events: none;
+}
+::selection {
+  color: #03050b;
+  background: #cbe4ff;
+}
+article {
+  position: absolute;
+  left: 7vw;
+  top: 49%;
+  width: 38vw;
+  transform: translateY(-50%);
+  pointer-events: none;
+  text-shadow: 0 2px 18px #01041688;
+}
+article.right {
+  left: auto;
+  right: 5vw;
+  width: 36vw;
+}
+h1,
+h2 {
+  font:
+    400 min(4.65vw, 8vh, 5rem) / 1.04 Anybody,
+    sans-serif;
+  text-wrap: balance;
+  letter-spacing: -0.03em;
+}
+p {
+  margin-top: clamp(20px, 3.3vh, 44px);
+  font-size: clamp(1rem, 1.25vw, 1.375rem);
+  line-height: 1.55;
+  max-width: 45ch;
+  color: #e0e5ef;
+  text-wrap: pretty;
+}
+.opening,
+.closing {
+  left: 50%;
+  width: 86vw;
+  text-align: center;
+  transform: translate(-50%, -50%);
+}
+.opening {
+  top: 32%;
+}
+.opening h1 {
+  font-size: min(7.3vw, 11vh, 7.5rem);
+  font-stretch: 119%;
+  line-height: 1;
+  max-width: 10em;
+  margin: auto;
+}
+.opening p,
+.closing p {
+  margin-inline: auto;
+  text-wrap: balance;
+  max-width: 51ch;
+}
+.closing {
+  top: 68%;
+}
+.controls,
+.hint,
+.facts {
+  position: fixed;
+  bottom: 4vh;
+}
+.controls {
+  right: 4vw;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+button {
+  color: #f3f5fc;
+  font-size: 1rem;
+  min-height: 44px;
+  text-shadow: 0 1px 5px #000;
+  transition: color 0.2s;
+}
+button svg {
+  width: 20px;
+  vertical-align: middle;
+  filter: drop-shadow(0 1px 3px #000);
+}
+.playback {
+  width: 44px;
+}
+.playback svg {
+  width: 16px;
+}
+.hint,
+.facts {
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
+}
+.hint {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  letter-spacing: 0.06em;
+}
+.facts {
+  font-size: 1rem;
+}
+.facts h2 {
+  font-size: 1.6rem;
+  margin-bottom: 6px;
+}
+.restart {
+  border-bottom: 1px solid #fff6;
+  margin-top: 3vh;
+}
+@media (hover: hover) {
+  button:hover {
+    color: #b9daff;
+  }
+}
+footer {
+  text-align: center;
+  position: fixed;
+  bottom: 4vh;
+  width: 100%;
+  padding: 0 10vw;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: #abb3c4;
+}
+a {
+  color: inherit;
+}
+.scrim {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(90deg, #01030c88, transparent 58%);
+}
+.scrim.reverse {
+  transform: scaleX(-1);
 }
