@@ -21,8 +21,7 @@ let flying = false
 let quietUntil = 0
 const chapter = computed(() => Math.round(position.value))
 const shot = computed(() => shots[chapter.value]!)
-const index = computed(() => shot.value.body)
-const body = computed(() => bodies[index.value]!)
+const body = computed(() => bodies[shot.value.body]!)
 const camera = computed(() =>
   reduced || focused.value ? chapter.value : position.value,
 )
@@ -216,7 +215,7 @@ onUnmounted(() => {
   </div>
   <div v-if="focused" class="facts">
     <h2>{{ body.name }}</h2>
-    {{ body.type }} · {{ body.diameter }} km across<span v-if="index">
+    {{ body.type }} · {{ body.diameter }} km across<span v-if="body.year">
       · {{ body.year }} per orbit</span
     >
   </div>

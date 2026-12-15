@@ -44,7 +44,6 @@ button:focus-visible {
   isolation: isolate;
 }
 .sky {
-  content: '';
   position: absolute;
   inset: -9% -17% -9% -2%;
   background: url(/maps/stars_milky_way.jpg) center/cover;

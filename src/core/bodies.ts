@@ -3,7 +3,6 @@ export const bodies = [
     name: 'Sun',
     type: 'Star',
     diameter: '1,400,000',
-    year: '—',
   },
   {
     name: 'Mercury',
