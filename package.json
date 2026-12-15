@@ -4,31 +4,30 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vue-tsc -b && vite build",
-    "preview": "vite preview",
+    "dev": "vp dev",
+    "build": "vue-tsc -b && vp build",
+    "preview": "vp preview",
     "test": "npm run build && node --test"
   },
   "dependencies": {
     "lenis": "^1.3.30",
     "motion": "^15.0.2",
     "vgpu": "^0.6.0",
-    "vue": "^3.5.22"
+    "vue": "^3.5.47"
   },
   "devDependencies": {
-    "@types/node": "^24.6.0",
+    "@types/node": "^26.6.12",
     "@vgpu/wgsl": "^0.6.0",
-    "@vitejs/plugin-vue": "^6.0.1",
-    "@vue/tsconfig": "^0.8.1",
+    "@vitejs/plugin-vue": "^6.1.1",
+    "@vue/tsconfig": "^0.9.1",
     "@webgpu/types": "^0.1.74",
-    "eslint": "^9.38.0",
     "playwright": "^1.66.0",
-    "prettier": "^3.6.2",
-    "typescript": "~5.9.3",
-    "vite": "npm:rolldown-vite@7.1.14",
-    "vue-tsc": "^3.1.0"
+    "typescript": "~6.0.3",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000",
+    "vite-plus": "1.10.0",
+    "vue-tsc": "^3.4.1"
   },
   "overrides": {
-    "vite": "npm:rolldown-vite@7.1.14"
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.2000"
   }
 }

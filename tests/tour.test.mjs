@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
-import { preview } from 'vite'
+import { preview } from 'vite-plus'
 
 let server, browser
 before(async () => {

@@ -4,7 +4,7 @@ Atlas is a 21-scene desktop journey from Earth to the outer solar system. It fol
 
 ## Run locally
 
-Use Node.js 24 or newer and npm. For live rendering, open the Vite URL in a desktop browser with WebGPU enabled. Use localhost or HTTPS.
+Use Node.js 24.11+ LTS or 26+ and npm. The npm scripts use the project-local Vite+ CLI. For live rendering, open the dev server URL in a desktop browser with WebGPU enabled. Use localhost or HTTPS.
 
 ```sh
 npm ci
