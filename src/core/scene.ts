@@ -34,10 +34,17 @@ export async function createScene(
   gpu.onError(fail)
   gpu.lost.then(fail)
   async function load(file: string) {
-    const img = new Image()
-    img.src = '/maps/' + file
-    await img.decode()
-    if (gpu.disposed) return
+    const response = await fetch('/maps/' + file)
+    if (!response.ok) throw new Error(`Could not load ${file}: ${response.status}`)
+    // Decode off the main thread. Copying from an <img> decodes it again, synchronously.
+    // Keep straight alpha so the ring's transparent edges keep their colour.
+    const img = await createImageBitmap(await response.blob(), {
+      premultiplyAlpha: 'none',
+    })
+    if (gpu.disposed) {
+      img.close()
+      return
+    }
     const map = texture(gpu, {
       kind: '2d',
       size: [img.width, img.height],
@@ -49,6 +56,7 @@ export async function createScene(
       { texture: map.gpu },
       map.size,
     )
+    img.close()
     return map
   }
 
