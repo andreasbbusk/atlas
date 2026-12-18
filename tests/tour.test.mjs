@@ -2,7 +2,11 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
 import { preview } from 'vite-plus'
-import { STEP } from '../src/core/journey.ts'
+import { QUEUE, STEP, at, end, passages, shots } from '../src/core/journey.ts'
+
+// Scroll step of a shot's first passage, plus any later passages sharing its camera.
+const step = (shot, extra = 0) =>
+  passages.findIndex((p) => p.chapter === at(shot)) + extra
 
 let server, browser
 before(async () => {
@@ -74,14 +78,16 @@ test('scrolling over Earth keeps small movements and limits queued travel', asyn
   await settled(100)
   await page.waitForTimeout(300)
   assert.equal(await page.evaluate(() => scrollY), 100)
+  // A huge wheel burst queues at most QUEUE of a step ahead.
+  const queued = Math.round(100 + STEP * QUEUE)
   await page.mouse.wheel(0, 18000)
-  await settled(514)
+  await settled(queued)
   await page.mouse.wheel(0, 18000)
-  await page.waitForFunction(() => scrollY > 535)
+  await page.waitForFunction((y) => scrollY > y, queued + 20)
   await page.mouse.wheel(0, -18000)
-  await page.waitForFunction(() => scrollY < 514)
+  await page.waitForFunction((y) => scrollY < y, queued)
   await page.keyboard.press('End')
-  await settled(25 * STEP)
+  await settled(end * STEP)
 })
 
 test('WebGPU renders the linked planet and supports focus mode', async (t) => {
@@ -105,7 +111,7 @@ test('WebGPU renders the linked planet and supports focus mode', async (t) => {
   assert(await page.locator('article').isVisible())
   await page.getByText('Explore', { exact: true }).waitFor()
   await page.goto(server.resolvedUrls.local[0] + '#saturn')
-  await page.waitForFunction((y) => window.scrollY === y, 19 * STEP)
+  await page.waitForFunction((y) => window.scrollY === y, step('saturn') * STEP)
   await page.waitForFunction(
     () => document.querySelector('.planet').ariaLabel === 'Saturn',
   )
@@ -116,20 +122,20 @@ test('WebGPU renders the linked planet and supports focus mode', async (t) => {
   await page.locator('article').waitFor()
 })
 
-test('restart and keyboard navigation keep one URL across all 21 scenes', async (t) => {
+test('restart and keyboard navigation keep one URL across every scene', async (t) => {
   const page = await openTour(t)
   const url = server.resolvedUrls.local[0]
   await page.keyboard.press('End')
   await page.getByText('Return to the beginning', { exact: false }).click()
   await page.getByRole('heading', { name: 'The Goldilocks Paradox' }).waitFor()
   const chapters = new Set()
-  for (let i = 0; i < 26; i++) {
+  for (let i = 0; i < passages.length; i++) {
     if (i) await page.keyboard.press('ArrowDown')
     await page.waitForFunction((y) => scrollY === y, i * STEP)
     chapters.add(await page.locator('h1').innerText())
     assert.equal(page.url(), url)
   }
-  assert.equal(chapters.size, 21)
+  assert.equal(chapters.size, shots.length)
 })
 
 test('scrolling drives both Earth sequences in either direction without dragging', async (t) => {
@@ -137,7 +143,7 @@ test('scrolling drives both Earth sequences in either direction without dragging
   const url = server.resolvedUrls.local[0]
   await page.goto(url + '#prologue')
   await page.getByRole('button', { name: 'Pause rotation' }).click()
-  const at = async (position) => {
+  const goTo = async (position) => {
     await page.evaluate((y) => scrollTo(0, y), position * STEP)
     await page.waitForFunction((y) => scrollY === y, position * STEP)
   }
@@ -146,19 +152,19 @@ test('scrolling drives both Earth sequences in either direction without dragging
   await page.mouse.move(510, 400, { steps: 5 })
   await page.mouse.up()
   await page.getByText(/100% of today/).waitFor()
-  await at(2)
+  await goTo(step('prologue', 1))
   await page.getByText(/69% of today/).waitFor()
-  await at(3)
+  await goTo(step('prologue', 2))
   await page.getByText(/156% of today/).waitFor()
-  await at(3.5)
+  await goTo(step('prologue', 2.5))
   await page.waitForFunction(
     () => getComputedStyle(document.querySelector('article')).opacity === '0',
   )
-  await at(4)
+  await goTo(step('sun'))
   await page.getByRole('heading', { name: 'The Sun' }).waitFor()
-  await at(2)
+  await goTo(step('prologue', 1))
   await page.getByText(/69% of today/).waitFor()
-  await at(11)
+  await goTo(step('earth'))
   const night = page.getByRole('paragraph').filter({ hasText: 'Long after' })
   await night.waitFor()
   await page.mouse.click(1000, 400)
@@ -171,9 +177,9 @@ test('scrolling drives both Earth sequences in either direction without dragging
   assert(!day.equals(await page.locator('canvas').screenshot()))
   await page.keyboard.press('Escape')
   assert(await night.isVisible())
-  await at(12)
+  await goTo(step('earth', 1))
   await page.getByRole('paragraph').filter({ hasText: 'In infrared' }).waitFor()
-  await at(11)
+  await goTo(step('earth'))
   await night.waitFor()
   assert.equal(page.url(), url)
 })
@@ -241,16 +247,16 @@ test('moon passages keep their subject in focus mode', async (t) => {
 
 test('still views show the night hemisphere, northern ocean and moons', async (t) => {
   const page = await openTour(t, true)
-  for (const [step, name] of [
-    [11, 'Earth-night'],
-    [12, 'Earth-heat'],
-    [14, 'Mars'],
-    [15, 'Mars-ocean'],
-    [16, 'Mars-pole'],
-    [18, 'Europa'],
-    [20, 'Enceladus'],
+  for (const [position, name] of [
+    [step('earth'), 'Earth-night'],
+    [step('earth', 1), 'Earth-heat'],
+    [step('mars'), 'Mars'],
+    [step('mars', 1), 'Mars-ocean'],
+    [step('mars-story'), 'Mars-pole'],
+    [step('jupiter-story'), 'Europa'],
+    [step('saturn-story'), 'Enceladus'],
   ]) {
-    await page.evaluate((y) => window.scrollTo(0, y), step * STEP)
+    await page.evaluate((y) => window.scrollTo(0, y), position * STEP)
     await page
       .locator('.planet img[src="/views/' + name + '.webp"]')
       .evaluate((img) => img.decode())

@@ -1,9 +1,12 @@
 struct Params {
   first: vec4f, second: vec4f, moon: vec4f, // projected centre, radius, sun angle
+  flareSource: vec4f,
   look: vec4f,
   inspection: vec2f,
   bodies: vec2f, aspect: f32, travel: f32,
   spin: f32, tilt: f32, focus: f32, angle: f32, elapsed: f32, cooling: f32, reveal: f32,
+  // Story timing, computed per scroll position in journey.ts.
+  veil: f32, night: f32, homeSun: f32, flare: f32, lunar: f32, moonBody: f32, focusRadius: f32,
 }
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var globe: texture_2d<f32>;
@@ -62,7 +65,7 @@ fn planet(uv: vec2f, mark: vec4f, id: i32, surfaceMap: texture_2d<f32>) -> vec4f
   }
   var result = vec4f(glow,max(glow.r,max(glow.g,glow.b)));
   var look = select(params.look.zw,params.look.xy,f32(id)==params.bodies.x);
-  if (id==3 && params.travel>7.) { look += vec2f(.077,.58)*params.reveal; }
+  if (id==3) { look += vec2f(.077,.58)*params.reveal; }
   if (id==9) { look = vec2f(.48,.22); }
   if (id==10) { look = vec2f(.34,.58); }
   look += params.inspection*params.focus;
@@ -83,7 +86,7 @@ fn planet(uv: vec2f, mark: vec4f, id: i32, surfaceMap: texture_2d<f32>) -> vec4f
     }
     var diffuse = dot(n,light);
     var emission = vec3f(0);
-    if (id == 2 && params.travel <= 6.) {
+    if (id == 2 && params.veil > 0.) {
       let veil = textureSampleLevel(detail,linearSampler,st+vec2f(.0009*params.elapsed,0.),0).rgb;
       let sweep = params.reveal*1.75 - (.5-.46*p.x+.28*(veil.g-.6));
       let clear = smoothstep(.12,.56,sweep);
@@ -121,7 +124,7 @@ fn planet(uv: vec2f, mark: vec4f, id: i32, surfaceMap: texture_2d<f32>) -> vec4f
         emission = thermal*reveal*(.32+.68*z);
       }
       let night = textureSampleLevel(cities,linearSampler,st,0).rgb;
-      emission += mix(night*night*1.65,night*vec3f(1.7,1.36,1.1),1.-smoothstep(.2,.8,abs(params.travel-8.)))*(1.-thermalView)*(1.-smoothstep(-.42,.02,diffuse))*(1.-cloud*.75);
+      emission += mix(night*night*1.65,night*vec3f(1.7,1.36,1.1),params.night)*(1.-thermalView)*(1.-smoothstep(-.42,.02,diffuse))*(1.-cloud*.75);
     }
     if (saturn) {
       let t = -dot(n,axis)/dot(light,axis);
@@ -187,35 +190,30 @@ fn stars(view: vec2f, layer: f32) -> f32 {
 }
 
 @fragment fn fs_main(@location(0) uv: vec2f) -> @location(0) vec4f {
-  let selected = params.bodies.x;
-  let lunar = abs(params.travel-13.)<.5 || abs(params.travel-15.)<.5;
-  let targetMark = vec4f(.5,.5,select(.37,.2,selected==6.)*min(1.,params.aspect),params.first.w);
+  let lunar = params.lunar > 0.;
+  let targetMark = vec4f(.5,.5,params.focusRadius*min(1.,params.aspect),params.first.w);
   let a = planet(uv,mix(params.first,targetMark,select(params.focus,0.,lunar)),i32(params.bodies.x),globe);
   let b = planet(uv,params.second,i32(params.bodies.y),neighbor);
   var scene = a + b*(1.-a.a)*(1.-params.focus);
   // Follow one light from the horizon to the approaching solar disc.
-  if (params.travel > .65 && params.travel < 3.55) {
+  if (params.flare > 0.) {
     let aspect = vec2f(params.aspect,1.);
-    var star = select(params.second,params.first,params.travel>=2.);
-    if (params.travel < 1.) {
-      star = vec4f(params.first.xy+vec2f(.775,-.659)*params.first.z/aspect,0.,0.);
-    }
+    let star = params.flareSource;
     let close = smoothstep(.01,.22,star.z);
     let offset = (uv-star.xy)*aspect;
     let r = length(offset);
     let bloom = exp(-r*mix(14.,8.,close))*.56 + exp(-r*49.)*1.95;
     let streak = exp(-abs(offset.y)*420.-abs(offset.x)*6.)*.52;
-    let visible = smoothstep(.65,.94,params.travel)*(1.-smoothstep(3.,3.55,params.travel));
     let eclipse = 1.-smoothstep(.0,.85,params.cooling);
-    let flare = vec3f(1.,.83,.56)*(bloom+streak)*visible*eclipse*(1.-params.focus)*mix(1.,.24,close);
+    let flare = vec3f(1.,.83,.56)*(bloom+streak)*params.flare*eclipse*(1.-params.focus)*mix(1.,.24,close);
     scene = vec4f(scene.rgb+flare,max(scene.a,min(1.,flare.r)));
   }
   if (lunar) { scene *= 1.-params.focus; }
   if (params.moon.z > 0.) {
-    let moonMark = vec4f(params.moon.xy,params.moon.z*min(1.,params.aspect/1.55),params.moon.w);
-    let mark = mix(moonMark,select(vec4f(0.),vec4f(.5,.5,.32*min(1.,params.aspect),.78),lunar),params.focus);
+    let centred = vec4f(.5,.5,params.focusRadius*min(1.,params.aspect),.78);
+    let mark = mix(params.moon,select(vec4f(0.),centred,lunar),params.focus);
     var moon: vec4f;
-    if (params.travel < 13.5) {
+    if (params.moonBody < 9.5) {
       moon = planet(uv,mark,9,europa);
     } else {
       moon = planet(uv,mark,10,enceladus);
@@ -223,11 +221,11 @@ fn stars(view: vec2f, layer: f32) -> f32 {
     scene = moon+scene*(1.-moon.a);
   }
   // A distant Sun ahead of the return flight from Neptune.
-  if (abs(params.travel-19.)<.5) {
+  if (params.homeSun > 0.) {
     let v = (uv-vec2f(.545,.265))*vec2f(params.aspect,1.);
     let r = length(v);
     let shine = exp(-r*620.)*4. + .4*exp(-r*58.) + .3*exp(-abs(v.y)*900.-abs(v.x)*32.);
-    scene += vec4f(1.,.89,.7,1.)*shine*(1.-smoothstep(.15,.5,abs(params.travel-19.)))*(1.-params.focus);
+    scene += vec4f(1.,.89,.7,1.)*shine*params.homeSun*(1.-params.focus);
   }
   if (scene.a >= 1.) { return scene; }
   let view = (uv-.5)*vec2f(params.aspect,1);

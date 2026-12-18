@@ -33,16 +33,16 @@ Scrolling and keyboard navigation keep the URL clean. Existing links such as `#v
 
 ## Tests
 
-Run `npm test` to type-check, build and run the Node test suite. The browser tests use Playwright with an installed copy of Google Chrome and require WebGPU for the live rendering checks.
+Run `npm test` to run both suites. The browser tests use Playwright with an installed copy of Google Chrome and require WebGPU for the live rendering checks.
 
-- `node --test tests/flight.test.mjs` checks the camera paths without a browser.
-- `node --test tests/tour.test.mjs` runs against an existing production build. It checks scroll momentum, dragging, star drift, focus mode, chapter links, keyboard controls and the reduced-motion fallback with WebGPU disabled.
+- `npm run test:unit` runs in under a second without a browser or build. It checks the camera paths, chapter links, passages, still views, reading fades, story lighting and the texture cache.
+- `npm run test:e2e` type-checks and builds, then runs `tests/tour.test.mjs` against the production build. It checks scroll momentum, dragging, star drift, focus mode, chapter links, keyboard controls and the reduced-motion fallback with WebGPU disabled.
 
 ## Flight paths
 
-[Lenis](https://github.com/darkroomengineering/lenis) tracks scroll in [App.vue](src/App.vue). Each scroll step spans 1,150 CSS pixels. Lenis smooths wheel and trackpad motion and queues at most 36% of a scene ahead of the camera. Reversing direction clears that momentum. Small scrolls keep their position. Vertical touch swipes scroll the page, including over planets.
+[Lenis](https://github.com/darkroomengineering/lenis) tracks scroll in [useTour.ts](src/composables/useTour.ts). Each scroll step spans 1,150 CSS pixels. Lenis smooths wheel and trackpad motion and queues at most 36% of a scene ahead of the camera. Reversing direction clears that momentum. Small scrolls keep their position. Vertical touch swipes scroll the page, including over planets.
 
-The spheres and Saturn’s ring plane are computed in the shader. Each camera mark in [journey.ts](src/core/journey.ts) defines a projected centre, radius, lighting angle, longitude and pitch. Rotation stays within roughly six degrees of the chosen longitude. Dragging turns the globe freely and scrolling releases the manual offset. Portrait screens place the scene above the text. The paths are composed for the story. They do not reconstruct orbital positions.
+The spheres and Saturn’s ring plane are computed in the shader. Each shot in [journey.ts](src/core/journey.ts) carries its own link id, passages, still views and transition style, and each body in [bodies.ts](src/core/bodies.ts) its maps and disc sizes. The shader receives story timing as uniforms, so shots can be added or reordered without changing it. Each camera mark defines a projected centre, radius, lighting angle, longitude and pitch. Rotation stays within roughly six degrees of the chosen longitude. Dragging turns the globe freely and scrolling releases the manual offset. Portrait screens place the scene above the text. The paths are composed for the story. They do not reconstruct orbital positions.
 
 - Earth opens below the frame. The camera follows the horizon as it pulls away to reveal the globe.
 - When the story stays on a planet, the camera banks around the same sphere. Between planets, the nearby world leaves through its nearest side while the next approaches from a distant point across the frame.

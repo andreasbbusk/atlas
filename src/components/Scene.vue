@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { createScene } from '../core/scene'
-import { bodies } from '../core/bodies'
+import { bodies, focusRadius, stillRadius } from '../core/bodies'
 import {
   DESIGN_ASPECT,
   flight,
   moonAt,
   shots,
+  still as storyStill,
   subject,
   viewScale,
 } from '../core/journey'
@@ -30,31 +31,16 @@ const projected = computed(() => {
   if (props.focused) {
     const body = index.value
     return [
-      {
-        body,
-        x: 0.5,
-        y: 0.5,
-        radius: body >= 9 ? 0.32 : body === 6 ? 0.2 : 0.37,
-      },
+      { body, x: 0.5, y: 0.5, radius: focusRadius(body) },
     ]
   }
   const marks = flight(props.position, props.cooling, aspect.value)
   const moon = moonAt(props.position, aspect.value)
   return moon.radius ? [...marks, moon] : marks
 })
-function still(body: number) {
-  const name = bodies[body]!.name
-  const alternate = props.reveal >= 0.5
-  const shot = Math.round(props.position)
-  if (body === 1 && shot === 5) return 'Mercury-pole'
-  if (body === 2 && shot === 6)
-    return alternate ? 'Venus-radar' : 'Venus-clouds'
-  if (body === 3 && shot === 8) return alternate ? 'Earth-heat' : 'Earth-night'
-  if (body === 4 && shot === 10 && alternate) return 'Mars-ocean'
-  if (body === 4 && shot === 11) return 'Mars-pole'
-  if (body === 7 && shot === 17) return 'Uranus-night'
-  return name
-}
+const still = (body: number) =>
+  storyStill(Math.round(props.position), body, props.reveal) ??
+  bodies[body]!.name
 let scene: Awaited<ReturnType<typeof createScene>> | undefined
 let raf = 0
 let last = 0
@@ -81,13 +67,13 @@ function draw(time: number) {
   last = time
   try {
     if (dirty || !props.paused || scene.moving) {
-      dirty = !scene.render(
-        props.position,
-        props.cooling,
-        props.reveal,
-        props.paused ? 0 : delta,
-        props.angle,
-      )
+      dirty = !scene.render({
+        position: props.position,
+        cooling: props.cooling,
+        reveal: props.reveal,
+        angle: props.angle,
+        delta: props.paused ? 0 : delta,
+      })
       if (!dirty) {
         if (rendered.value === undefined) emit('live', true)
         rendered.value = index.value
@@ -136,7 +122,7 @@ const dragging = ref(false)
 const rotatable = computed(
   () =>
     rendered.value !== undefined &&
-    (props.focused || ![1, 8].includes(Math.round(props.position))),
+    (props.focused || !shots[Math.round(props.position)]!.locked),
 )
 const pointer = ref<PointerEvent>()
 const target = computed(() => pointer.value && hitsBody(pointer.value))
@@ -178,15 +164,11 @@ function drag(event: PointerEvent) {
   dragging.value = true
   press = event
   if (!rotatable.value) return
-  scene?.render(
-    props.position,
-    props.cooling,
-    props.reveal,
-    0,
-    props.angle,
+  scene?.rotate(
     dx / canvas.value!.clientWidth,
     props.focused || event.pointerType !== 'touch' ? dy * 0.005 : 0,
   )
+  dirty = true
 }
 function release(event: PointerEvent) {
   if (press?.pointerId !== event.pointerId) return
@@ -238,7 +220,7 @@ function release(event: PointerEvent) {
           top: s.y * 100 + '%',
           width:
             'calc(' +
-            s.radius / (s.body >= 9 ? 0.32 : s.body === 6 ? 0.219 : 0.406) +
+            s.radius / stillRadius(s.body) +
             ' * ' +
             (focused
               ? 'min(100vh, 100vw)'

@@ -1,26 +1,29 @@
 import { animate } from 'motion'
 import { vgpuEffect } from 'motion/vgpu'
-import {
-  effect,
-  frame,
-  init,
-  sampler,
-  surface,
-  texture,
-  type Texture,
-} from 'vgpu'
+import { effect, frame, init, sampler, surface, texture } from 'vgpu'
 import shader from './planet.wgsl'
-import { bodies } from './bodies'
-import { clamp, flight, moonAt, shots, viewScale } from './journey'
+import { detailMap, focusRadius, surfaceMap } from './bodies'
+import {
+  DESIGN_ASPECT,
+  clamp,
+  effectsAt,
+  flight,
+  moonAt,
+  shots,
+  viewScale,
+} from './journey'
+import { textureCache } from './textures'
 
 animate.addEffect(vgpuEffect)
 
-function surfaceFile(id: number) {
-  return (id === 3 ? 'earth_daymap' : bodies[id]!.name.toLowerCase()) + '.jpg'
-}
-const detailFiles: Record<number, string> = {
-  2: 'venus_clouds.jpg',
-  4: 'mars_elevation.png',
+export type View = {
+  position: number
+  cooling: number
+  reveal: number
+  // Light angle in degrees, set by the dial in focus mode.
+  angle: number
+  // Seconds since the last frame; zero while paused.
+  delta: number
 }
 
 export async function createScene(
@@ -76,6 +79,7 @@ export async function createScene(
           first: [0, 0, 0, 0],
           moon: [0, 0, 0, 0],
           second: [0, 0, 0, 0],
+          flareSource: [0, 0, 0, 0],
           bodies: [3, 3],
           aspect: 1,
           travel: 0,
@@ -88,12 +92,17 @@ export async function createScene(
           tilt: 0,
           focus: 0,
           angle: 0,
+          veil: 0,
+          night: 0,
+          homeSun: 0,
+          flare: 0,
+          lunar: 0,
+          moonBody: 9,
+          focusRadius: 0.37,
         },
       },
     })
-    const maps = new Map<string, Texture>()
-    const loading = new Set<string>()
-    let wanted = new Set<string>()
+    const maps = textureCache(load, fail)
     let elapsed = 0
     let spin = 0
     let tilt = 0
@@ -119,15 +128,17 @@ export async function createScene(
             { duration: 0.65, ease: [0.77, 0, 0.175, 1] },
           )
       },
-      render(
-        position: number,
-        cooling: number,
-        reveal: number,
-        delta: number,
-        angle: number,
-        dx = 0,
-        dy = 0,
-      ) {
+      // Turn the globe by a drag; the next render draws it.
+      rotate(dx: number, dy: number) {
+        if (focused) {
+          inspection[0] -= dx
+          inspection[1] = clamp(inspection[1] + dy, -1.4, 1.4)
+        } else {
+          spin += dx
+          tilt = clamp(tilt + dy, -1.4, 1.4)
+        }
+      },
+      render({ position, cooling, reveal, angle, delta }: View) {
         const aspect = canvas.clientWidth / canvas.clientHeight
         const [a, b] = flight(position, cooling, aspect)
         const first = a!
@@ -135,45 +146,20 @@ export async function createScene(
         const pair = Math.floor(position)
         if (pair !== previous) {
           previous = pair
-          // Keep the next approach and the return trip ready without retaining every 4K map.
-          wanted = new Set()
-          for (const shot of [
-            shots[pair - 1],
-            first,
-            second,
-            shots[pair + 2],
-          ]) {
+          // Keep the next approach and the return trip ready.
+          const files = []
+          for (const shot of [shots[pair - 1], first, second, shots[pair + 2]]) {
             if (!shot) continue
-            wanted.add(surfaceFile(shot.body))
-            const detail = detailFiles[shot.body]
-            if (detail) wanted.add(detail)
+            files.push(surfaceMap(shot.body))
+            const detail = detailMap(shot.body)
+            if (detail) files.push(detail)
           }
-          for (const [file, map] of maps) {
-            if (!wanted.has(file)) {
-              map.destroy()
-              maps.delete(file)
-            }
-          }
-          for (const file of wanted) {
-            if (maps.has(file) || loading.has(file)) continue
-            loading.add(file)
-            load(file)
-              .then((map) => {
-                loading.delete(file)
-                if (!map) return
-                if (wanted.has(file)) maps.set(file, map)
-                else map.destroy()
-              })
-              .catch((error) => {
-                loading.delete(file)
-                if (wanted.has(file)) fail(error)
-              })
-          }
+          maps.keep(files)
         }
-        const globe = maps.get(surfaceFile(first.body))
+        const globe = maps.get(surfaceMap(first.body))
         const neighbor =
-          second.radius === 0 ? globe : maps.get(surfaceFile(second.body))
-        const layer = detailFiles[first.body] ?? detailFiles[second.body]
+          second.radius === 0 ? globe : maps.get(surfaceMap(second.body))
+        const layer = detailMap(first.body) ?? detailMap(second.body)
         const detail = layer ? maps.get(layer) : globe
         if (!globe || !neighbor || !detail) return false
         elapsed += delta
@@ -186,23 +172,20 @@ export async function createScene(
         spin *= retain
         tilt *= retain
         if (travel) inspection = [0, 0]
-        if (focused) {
-          inspection[0] -= dx
-          inspection[1] = clamp(inspection[1] + dy, -1.4, 1.4)
-        } else {
-          spin += dx
-          tilt = clamp(tilt + dy, -1.4, 1.4)
-        }
         const scale = viewScale(position, aspect)
-        const moon = moonAt(position, aspect)
         const mark = (s: typeof first) => [s.x, s.y, s.radius * scale, s.phase]
+        const firstMark = mark(first)
+        const secondMark = b ? mark(b) : [0, 0, 0, 0]
+        const moon = moonAt(position, aspect)
+        const story = effectsAt(position)
+        const lunar = shots[Math.round(position)]?.moon !== undefined
         planet.set({
           globe,
           neighbor,
           detail,
           params: {
             aspect,
-            angle: angle * Math.PI / 180,
+            angle: (angle * Math.PI) / 180,
             elapsed,
             cooling,
             reveal,
@@ -212,9 +195,32 @@ export async function createScene(
             tilt,
             travel: position,
             bodies: [first.body, second.body],
-            first: mark(first),
-            moon: [moon.x, moon.y, moon.radius, moon.phase],
-            second: b ? mark(b) : [0, 0, 0, 0],
+            first: firstMark,
+            second: secondMark,
+            moon: [
+              moon.x,
+              moon.y,
+              moon.radius * Math.min(1, aspect / DESIGN_ASPECT),
+              moon.phase,
+            ],
+            moonBody: moon.body,
+            lunar: +lunar,
+            focusRadius: focusRadius(lunar ? moon.body : first.body),
+            veil: story.veil,
+            night: story.night,
+            homeSun: story.homeSun,
+            flare: story.flare,
+            flareSource:
+              story.flareFrom === 'limb'
+                ? [
+                    firstMark[0]! + (0.775 * firstMark[2]!) / aspect,
+                    firstMark[1]! - 0.659 * firstMark[2]!,
+                    0,
+                    0,
+                  ]
+                : story.flareFrom === 'first'
+                  ? firstMark
+                  : secondMark,
           },
         })
         frame(gpu, (f) => f.pass(output, planet))
