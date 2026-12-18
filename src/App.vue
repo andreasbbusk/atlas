@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
+import { observations } from './core/observations'
+import { animate } from 'motion'
 import Scene from './components/Scene.vue'
 import { useTour } from './composables/useTour'
 import { bodies, id as bodyId } from './core/bodies'
 import {
   STEP as step,
+  clamp,
   end,
   passages,
   readingFade,
@@ -18,6 +21,7 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const paused = ref(reduced)
 const exploring = ref<number>()
 const focused = computed(() => exploring.value !== undefined)
+const selected = ref(0)
 const angle = ref(-60)
 const zoom = ref(1)
 const dialName = computed(() =>
@@ -45,14 +49,48 @@ const lines = computed(() =>
 )
 const featured = computed(() => subject(shot.value))
 const body = computed(() => bodies[exploring.value ?? featured.value]!)
-const view = computed(() =>
-  storyAt(reduced || focused.value ? chapter.value : position.value),
-)
+const options = computed(() => observations[body.value.name])
+const observation = computed(() => options.value[selected.value]!)
+const aim = ref<[number, number, number]>([0, 0, 0])
+let transition: ReturnType<typeof animate> | undefined
+function rotate(dx: number, dy: number) {
+  transition?.stop()
+  const [x, y, layer] = aim.value
+  aim.value = [x - dx, clamp(y + dy, -1.56, 1.56), layer]
+}
+function choose(index: number, immediate = false) {
+  transition?.stop()
+  transition = undefined
+  selected.value = index
+  const {
+    pose: [longitude, pitch, scale, light],
+    layer = 0,
+  } = observation.value
+  const [x, y, previousLayer] = aim.value
+  const z = zoom.value
+  const a = angle.value
+  const dx = longitude - x - Math.round(longitude - x)
+  function move(t: number) {
+    aim.value = [
+      x + dx * t,
+      y + (pitch - y) * t,
+      previousLayer + (layer - previousLayer) * t,
+    ]
+    zoom.value = t === 1 ? scale : z + (scale - z) * t
+    angle.value = Math.round(a + (light - a) * t)
+  }
+  if (immediate || reduced || !live.value) move(1)
+  else
+    transition = animate(0, 1, {
+      duration: 0.88,
+      ease: [0.45, 0, 0.2, 1],
+      onUpdate: move,
+    })
+}
+const view = computed(() => storyAt(reduced ? chapter.value : position.value))
 const distance = computed(() => 1 + view.value.cooling * 0.2)
 const fades = computed(() => readingFade(position.value))
-const fade = computed(() =>
-  reduced || focused.value ? 1 : fades.value.panel,
-)
+const fade = computed(() => (reduced || focused.value ? 1 : fades.value.panel))
 const textFade = computed(() => (reduced ? 1 : fades.value.text))
 watch(
   shot,
@@ -65,11 +103,16 @@ watch(
 function explore(id = featured.value) {
   if (focused.value) return
   stop()
-  angle.value = id === sun ? -135 : -60
-  zoom.value = 1
   exploring.value = id
+  const source =
+    id === featured.value ? shot.value : shots.find((s) => subject(s) === id)!
+  worldOnLeft.value = source.x < 0.5
+  const invitation =
+    id === featured.value ? passage.value.explore : source.explore
+  choose(invitation?.[0] ?? 0, true)
 }
 function leave() {
+  transition?.stop()
   exploring.value = undefined
   start()
 }
@@ -77,11 +120,7 @@ function toggleFocus() {
   if (focused.value) leave()
   else explore()
 }
-const camera = computed(() => {
-  if (!focused.value || exploring.value === featured.value)
-    return view.value.camera
-  return shots.findIndex((s) => subject(s) === exploring.value)
-})
+const worldOnLeft = ref(false)
 function keys(e: KeyboardEvent) {
   if (e.altKey || e.ctrlKey || e.metaKey) return
   if (e.key.toLowerCase() === 'f' && !e.repeat) toggleFocus()
@@ -125,17 +164,21 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
       <Scene
         @dblclick="explore()"
         @explore="explore"
+        @rotate="rotate"
         :angle
         :zoom
+        :aim
+        :selected
+        :world-on-left
         @live="live = $event"
-        :position="camera"
+        :position="view.camera"
         :cooling="view.cooling"
         :reveal="view.reveal"
         :paused
-        :focused
+        :exploring
         :reduced
       />
-      <div class="shade" />
+      <div class="shade" :class="{ mirrored: worldOnLeft }" />
       <div
         v-if="!focused && chapter > 0 && chapter !== end"
         class="scrim"
@@ -170,6 +213,25 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
           {{ Math.round(100 / distance ** 2) }}% of today’s sunlight
         </div>
         <button
+          v-if="passage.explore"
+          class="close-up"
+          :style="{ opacity: textFade }"
+          :disabled="fade * textFade < 0.5"
+          @click="explore()"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="7" />
+            <path d="M15 15l6 6M6.5 10h7M10 6.5v7" />
+          </svg>
+          {{ passage.explore[1] }}
+        </button>
+        <button
           class="restart"
           v-if="chapter === end && fade > 0"
           @click="select(0, true)"
@@ -180,7 +242,11 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
     </div>
   </main>
   <div class="controls" :class="{ inspecting: focused }">
-    <button class="explore" @click="toggleFocus">
+    <button
+      v-if="focused || !passage.explore"
+      class="explore"
+      @click="toggleFocus"
+    >
       <svg
         viewBox="0 0 24 24"
         fill="none"
@@ -209,36 +275,60 @@ onUnmounted(() => window.removeEventListener('keydown', keys))
     </button>
   </div>
   <template v-if="focused">
-    <div class="facts">
-      <h2>{{ body.name }}</h2>
-      {{ body.type }} · {{ body.diameter }} km across
-      <div v-if="body.year">{{ body.year }} per orbit</div>
+    <section
+      class="guide"
+      :class="{ mirrored: worldOnLeft }"
+      data-lenis-prevent
+      :aria-label="body.name + ' observations'"
+    >
+      <div class="facts">
+        <h2>{{ body.name }}</h2>
+        {{ body.type }} · {{ body.diameter }} km across
+        <div v-if="body.year">{{ body.year }} per orbit</div>
+      </div>
+      <div class="choices">
+        <button
+          v-for="(item, i) of options"
+          :key="item.title"
+          :aria-pressed="selected === i"
+          @click="choose(i)"
+        >
+          <span>0{{ i + 1 }}</span>{{ item.title }}
+        </button>
+      </div>
+      <p aria-live="polite">{{ observation.text }}</p>
+      <div class="instruments" @input="transition?.stop()">
+        <label v-if="live" class="dial">
+          {{ dialName }} <output>{{ reading }}</output>
+          <input
+            v-model.number="angle"
+            type="range"
+            min="-180"
+            max="180"
+            :aria-label="dialName"
+            :aria-valuetext="reading + ', ' + angle + ' degrees'"
+          />
+        </label>
+        <label class="dial">
+          Zoom <output>{{ zoom.toFixed(1) }}×</output>
+          <input
+            v-model.number="zoom"
+            type="range"
+            min="1"
+            max="3"
+            step="0.05"
+            aria-label="Zoom"
+          />
+        </label>
+      </div>
+    </section>
+    <div v-if="live" class="rotate" :class="{ mirrored: worldOnLeft }">
+      {{
+        body.name === 'Saturn' || body.name === 'Uranus'
+          ? '↕  Drag to tilt the rings'
+          : '↔  Drag to rotate'
+      }}
     </div>
-    <label class="dial">
-      <template v-if="live">
-        {{ dialName }} <output>{{ reading }}</output>
-        <input
-          v-model.number="angle"
-          type="range"
-          min="-180"
-          max="180"
-          :aria-label="dialName"
-          :aria-valuetext="reading + ', ' + angle + ' degrees'"
-        />
-      </template>
-      <template v-else>
-        Zoom <output>{{ zoom.toFixed(1) }}×</output>
-        <input
-          v-model.number="zoom"
-          type="range"
-          min="1"
-          max="3"
-          step="0.05"
-          aria-label="Zoom"
-        />
-      </template>
-    </label>
-    <div v-if="live" class="rotate">↔ &nbsp; Drag to rotate</div>
   </template>
   <button
     v-else-if="chapter === 0 && fade > 0"

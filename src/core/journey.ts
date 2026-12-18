@@ -7,10 +7,16 @@ export const STEP = 1150
 // Most of a step that wheel input may queue ahead of the camera.
 export const QUEUE = 0.36
 
-type Passage = { text: string; cooling?: number; reveal?: number }
+type Passage = {
+  // Optional close-up and its invitation in the story.
+  explore?: [view: 0 | 1 | 2, label: string]
+  text: string
+  cooling?: number
+  reveal?: number
+}
 
 // Camera marks in viewport coordinates. Radius is measured in screen heights.
-type Shot = {
+type Shot = Passage & {
   // URL fragment for links into the story.
   id: string
   moon?: number
@@ -28,7 +34,6 @@ type Shot = {
   look: [number, number]
   body: number
   title: string
-  text: string
   x: number
   y: number
   radius: number
@@ -73,6 +78,7 @@ export const shots: Shot[] = [
   },
   {
     id: 'sun',
+    explore: [2, 'See totality'],
     body: id('Sun'),
     exit: 'pan',
     look: [0.593, 0.14],
@@ -85,6 +91,7 @@ export const shots: Shot[] = [
   },
   {
     id: 'sun-story',
+    explore: [0, 'Explore the photosphere'],
     body: id('Sun'),
     look: [0.522, 0.14],
     x: 0.12,
@@ -96,6 +103,7 @@ export const shots: Shot[] = [
   },
   {
     id: 'mercury',
+    explore: [2, 'Visit the north pole'],
     body: id('Mercury'),
     look: [0.45, 0.14],
     x: 0.71,
@@ -107,6 +115,7 @@ export const shots: Shot[] = [
   },
   {
     id: 'mercury-story',
+    explore: [1, 'See Mercury at dusk'],
     body: id('Mercury'),
     stills: ['Mercury-pole'],
     look: [0.37, -1.23],
@@ -119,6 +128,7 @@ export const shots: Shot[] = [
   },
   {
     id: 'venus',
+    explore: [0, 'Compare clouds and radar'],
     body: id('Venus'),
     exit: 'pan',
     stills: ['Venus-clouds', 'Venus-radar'],
@@ -128,16 +138,18 @@ export const shots: Shot[] = [
     radius: 0.47,
     phase: 0.21,
     title: 'Venus',
-    text: 'From orbit, Venus gives almost nothing away. A blanket of clouds hides every mountain and every crater.',
+    text: 'Clouds of sulfuric acid hide every mountain and crater on Venus. How do we know what lies beneath?',
     more: [
       {
         reveal: 1,
+        explore: [1, 'Read the radar map'],
         text: 'Radar passes through the clouds to reveal volcanoes and vast lava plains. Down here, farther from the Sun than Mercury, it is even hotter.',
       },
     ],
   },
   {
     id: 'venus-story',
+    explore: [2, 'Survey the highlands'],
     body: id('Venus'),
     exit: 'handoff',
     leave: 1.05,
@@ -151,6 +163,7 @@ export const shots: Shot[] = [
   },
   {
     id: 'earth',
+    explore: [1, 'Follow the Nile at night'],
     body: id('Earth'),
     locked: true,
     exit: 'pan',
@@ -165,12 +178,14 @@ export const shots: Shot[] = [
     more: [
       {
         reveal: 1,
-        text: 'In infrared, the oceans still glow. High, cold clouds appear dark. Without greenhouse gases, more heat would escape and the surface would cool.',
+        explore: [2, 'Compare heat and light'],
+        text: 'In infrared, warm oceans glow through gaps in cold clouds. Without greenhouse gases, more heat would escape and the surface would cool.',
       },
     ],
   },
   {
     id: 'earth-story',
+    explore: [0, 'Find the Nile in daylight'],
     body: id('Earth'),
     look: [0.68, 0.02],
     x: 0.08,
@@ -182,6 +197,7 @@ export const shots: Shot[] = [
   },
   {
     id: 'mars',
+    explore: [1, 'Explore the lowlands'],
     body: id('Mars'),
     exit: 'pan',
     stills: ['Mars', 'Mars-ocean'],
@@ -195,12 +211,14 @@ export const shots: Shot[] = [
     more: [
       {
         reveal: 1,
-        text: 'Fill the northern lowlands and a coastline takes shape. We know there was a lake at Jezero. Whether Mars held an entire ocean is still an open question.',
+        explore: [2, 'Trace a possible coastline'],
+        text: 'Fill the northern lowlands and a coastline takes shape. It follows today’s terrain. Whether an ocean ever reached this far is still an open question.',
       },
     ],
   },
   {
     id: 'mars-story',
+    explore: [0, 'Trace Valles Marineris'],
     body: id('Mars'),
     stills: ['Mars-pole'],
     look: [0.67, -1.02],
@@ -213,17 +231,19 @@ export const shots: Shot[] = [
   },
   {
     id: 'jupiter',
+    explore: [1, 'Find the Great Red Spot'],
     body: id('Jupiter'),
-    look: [0.412, 0.53],
+    look: [0.37, 0.38],
     x: 0.738,
     y: 0.51,
     radius: 0.39,
     phase: 0.57,
     title: 'Jupiter',
-    text: 'Beyond the asteroid belt, sunlight has dwindled to a fraction of what reaches Earth. Look past the storms to a small, bright moon called Europa.',
+    text: 'Out here, sunlight has grown faint. Look past Jupiter’s swirling clouds to the small, bright moon beside them. That’s Europa.',
   },
   {
     id: 'jupiter-story',
+    explore: [1, 'Trace the cracks in the ice'],
     body: id('Jupiter'),
     look: [0.315, 0.12],
     x: -0.12,
@@ -232,10 +252,11 @@ export const shots: Shot[] = [
     phase: -0.12,
     moon: id('Europa'),
     title: 'Europa',
-    text: 'As Europa moves around Jupiter, gravity stretches and relaxes the moon. That repeated flexing generates heat. Beneath the ice, an ocean likely spans the globe.',
+    text: 'Dark cracks cross Europa’s ice. Jupiter’s gravity flexes the moon, generating heat. Beneath the ice, an ocean likely spans the globe.',
   },
   {
     id: 'saturn',
+    explore: [1, 'Find the Cassini Division'],
     body: id('Saturn'),
     look: [0.741, 0.14],
     x: 0.27,
@@ -243,10 +264,11 @@ export const shots: Shot[] = [
     radius: 0.165,
     phase: 0.21,
     title: 'Saturn',
-    text: 'A small moon called Enceladus feeds one of Saturn’s outer rings. Each time it passes, it leaves a trail of ice grains behind.',
+    text: 'Far beyond Saturn’s bright rings lies a faint one fed by a single moon. Where does Enceladus get all that ice?',
   },
   {
     id: 'saturn-story',
+    explore: [2, 'See the ice jets'],
     body: id('Saturn'),
     look: [0.67, 0.14],
     x: 1.175,
@@ -255,10 +277,11 @@ export const shots: Shot[] = [
     phase: -0.1,
     moon: id('Enceladus'),
     title: 'Enceladus',
-    text: 'The Cassini spacecraft flew through plumes erupting from Enceladus. In the spray it found salts and organic molecules, samples of a sea hidden under ice.',
+    text: 'Look below the south pole. Cassini flew through those jets of ice and found salts and organic molecules from the ocean below.',
   },
   {
     id: 'uranus',
+    explore: [0, 'Follow the tilted rings'],
     body: id('Uranus'),
     look: [0.6, -0.26],
     x: 0.73,
@@ -266,10 +289,11 @@ export const shots: Shot[] = [
     radius: 0.3,
     phase: -0.32,
     title: 'Uranus',
-    text: 'Uranus travels almost on its side. At the height of summer, one pole points towards the Sun while the other faces deep space.',
+    text: 'Uranus spins on its side. At midsummer one pole points almost straight at the Sun. The other lies in darkness.',
   },
   {
     id: 'uranus-story',
+    explore: [1, 'See the polar night'],
     body: id('Uranus'),
     stills: ['Uranus-night'],
     look: [0.53, 0.36],
@@ -282,17 +306,19 @@ export const shots: Shot[] = [
   },
   {
     id: 'neptune',
+    explore: [1, 'Find the Great Dark Spot'],
     body: id('Neptune'),
-    look: [0.48, 0.53],
+    look: [0.546, 0.32],
     x: 0.26,
     y: 0.53,
     radius: 0.36,
     phase: 0.35,
     title: 'Neptune',
-    text: 'At the last planet, sunlight is about 900 times weaker than at home. Yet Neptune sends more energy into space than it receives from the Sun.',
+    text: 'Storms still churn here, where sunlight is about 900 times weaker than at home. Neptune gives off more energy than it receives from the Sun.',
   },
   {
     id: 'neptune-story',
+    explore: [2, 'See the cloud tops'],
     body: id('Neptune'),
     look: [0.39, 0.18],
     x: 0.74,
@@ -316,9 +342,10 @@ export const shots: Shot[] = [
 ]
 // Each shot opens with its own text, then any passages that share its camera.
 export const passages = shots.flatMap((shot, chapter) =>
-  [{ text: shot.text }, ...(shot.more ?? [])].map((p) => ({
+  [shot, ...(shot.more ?? [])].map((p) => ({
     chapter,
     text: p.text,
+    explore: p.explore ?? shot.explore,
     cooling: p.cooling ?? 0,
     reveal: p.reveal ?? 0,
   })),

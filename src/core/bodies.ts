@@ -64,6 +64,7 @@ const list = [
     type: 'Ice giant',
     diameter: '51,118',
     year: '84 years',
+    focus: 0.225,
   },
   {
     name: 'Neptune',
@@ -89,7 +90,7 @@ const list = [
   },
 ] as const satisfies readonly Body[]
 
-export const bodies: readonly Body[] = list
+export const bodies: readonly (Body & { name: BodyName })[] = list
 export type BodyName = (typeof list)[number]['name']
 
 // Shader and story refer to bodies by index; look them up by name so a typo fails to compile.
