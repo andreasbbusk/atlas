@@ -16,6 +16,7 @@
   padding: 0;
 }
 :root {
+  -webkit-font-smoothing: antialiased;
   color-scheme: dark;
   font-family: Onest, sans-serif;
   background: #03050b;
@@ -54,7 +55,7 @@ button:focus-visible {
 }
 @media (prefers-reduced-motion: no-preference) {
   .sky {
-    animation: drift 48s ease-in-out -24s infinite alternate;
+    animation: drift 180s ease-in-out -90s infinite alternate;
   }
   .sky.paused {
     animation-play-state: paused;
@@ -78,13 +79,16 @@ canvas,
 }
 .planet img {
   position: absolute;
-  transform: translate(-50%, -50%);
+  translate: -50% -50%;
   pointer-events: none;
 }
-canvas {
+.planet {
+  touch-action: pan-y pinch-zoom;
+}
+.planet.hovering {
   cursor: grab;
 }
-canvas:active {
+.planet.dragging {
   cursor: grabbing;
 }
 .shade {
@@ -166,6 +170,8 @@ p {
   bottom: 4vh;
 }
 .controls {
+  z-index: 1;
+  pointer-events: none;
   right: 4vw;
   display: flex;
   align-items: center;
@@ -189,8 +195,7 @@ button svg {
 .playback svg {
   width: 16px;
 }
-.hint,
-.facts {
+.hint {
   left: 50%;
   transform: translateX(-50%);
   text-align: center;
@@ -201,12 +206,173 @@ button svg {
   gap: 8px;
   letter-spacing: 0.06em;
 }
+.planet.focused {
+  touch-action: pinch-zoom;
+}
+.explore {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding-inline: 16px;
+  border-radius: 30px;
+  background: #03050b80;
+  border: 1px solid #faf9f64d;
+  font-size: 0.94rem;
+}
+.controls.inspecting {
+  inset: 4vh 4vw auto;
+  justify-content: space-between;
+}
+.sight {
+  display: none;
+  position: fixed;
+  inset: 0 auto auto 0;
+  pointer-events: none;
+  z-index: 1;
+  filter: drop-shadow(0 1px 5px #03050ba6);
+}
+@media (hover: hover) and (pointer: fine) {
+  .planet.aiming {
+    cursor: none;
+  }
+  .sight {
+    display: block;
+  }
+}
+.sight::before {
+  content: '';
+  position: absolute;
+  translate: -50% -50%;
+  width: 40px;
+  height: 40px;
+  border: 1.5px solid white;
+  border-radius: 50%;
+  background:
+    linear-gradient(white, white) center/14px 2px no-repeat,
+    linear-gradient(white, white) center/2px 14px no-repeat,
+    #03050b52;
+}
+.sight span {
+  position: absolute;
+  translate: 30px -50%;
+  padding: 7px 14px;
+  border-radius: 20px;
+  background: #faf9f6;
+  color: #03050b;
+  font-size: 14px;
+  font-weight: 600;
+}
+.sight .flip {
+  translate: calc(-100% - 30px) -50%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sight::before {
+    animation: lock 160ms ease-out;
+  }
+  .sight span {
+    animation: lock 200ms ease-out;
+  }
+}
+@keyframes lock {
+  from {
+    opacity: 0;
+    scale: 0.86;
+  }
+}
+.facts,
+.rotate,
+.dial {
+  position: fixed;
+  font-size: 0.9rem;
+  color: #c1d5e8;
+  text-shadow: 0 1px 6px #03050b;
+}
 .facts {
-  font-size: 1rem;
+  left: 4vw;
+  line-height: 1.55;
+  pointer-events: none;
 }
 .facts h2 {
-  font-size: 1.6rem;
-  margin-bottom: 6px;
+  color: #faf9f6;
+  font-size: clamp(2rem, 4vw, 4.5rem);
+  margin-bottom: 10px;
+}
+.rotate {
+  right: 4vw;
+  bottom: 5vh;
+  pointer-events: none;
+}
+.dial {
+  left: 50%;
+  translate: -50%;
+  bottom: 2vh;
+  width: min(36vw, 440px);
+  color: #faf9f6;
+  font-size: 1rem;
+}
+.dial output {
+  float: right;
+  font-variant-numeric: tabular-nums;
+  color: #ffda99;
+}
+.dial input {
+  display: block;
+  width: 100%;
+  height: 48px;
+  appearance: none;
+  cursor: ew-resize;
+  background:
+    repeating-linear-gradient(90deg, #faf9f6 0 1px, transparent 1px 10%)
+      center / calc(100% - 20px) 18px no-repeat,
+    repeating-linear-gradient(90deg, #c1d5e888 0 1px, transparent 1px 2%)
+      center / calc(100% - 20px) 8px no-repeat;
+  accent-color: #ffda99;
+}
+.dial input::-webkit-slider-thumb {
+  appearance: none;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #fff6db;
+  box-shadow:
+    0 0 8px #ffc35a,
+    0 0 24px #ffae49;
+}
+@media (max-width: 1100px) {
+  .controls:not(.inspecting) {
+    top: 3vh;
+    bottom: auto;
+  }
+}
+@media (max-aspect-ratio: 4/5) {
+  .facts {
+    top: 14vh;
+    bottom: auto;
+  }
+  .dial {
+    width: min(84vw, 400px);
+    bottom: 4vh;
+  }
+  .rotate {
+    right: 50%;
+    translate: 50%;
+    bottom: calc(4vh + 90px);
+  }
+}
+@media (max-height: 560px) and (orientation: landscape) {
+  .facts {
+    top: auto;
+    bottom: 5vh;
+    width: 23vw;
+    font-size: 0.78rem;
+  }
+  .dial {
+    width: 40vw;
+    bottom: 0;
+  }
+  .rotate {
+    display: none;
+  }
 }
 .restart {
   border-bottom: 1px solid #fff6;
@@ -222,7 +388,7 @@ footer {
   position: fixed;
   bottom: 4vh;
   width: 100%;
-  padding: 0 10vw;
+  padding: 0 20vw;
   font-size: 0.875rem;
   line-height: 1.5;
   color: #abb3c4;
@@ -238,4 +404,47 @@ a {
 }
 .scrim.reverse {
   transform: scaleX(-1);
+}
+
+.distance {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: clamp(0.75rem, 1vw, 0.94rem);
+  margin-top: 3vh;
+  font-variant-numeric: tabular-nums;
+  color: #c1d5e8;
+  letter-spacing: 0.04em;
+}
+.distance span {
+  width: 32px;
+  height: 1px;
+  background: #d1e4ff66;
+}
+.story-copy {
+  display: grid;
+}
+.story-copy p {
+  grid-area: 1/1;
+}
+
+@media (max-aspect-ratio: 4/5) {
+  article:not(.opening, .closing) {
+    left: 7vw;
+    width: 86vw;
+    top: 72%;
+  }
+  h1 {
+    font-size: min(8vw, 5vh);
+  }
+  p {
+    margin-top: 1rem;
+    line-height: 1.4;
+  }
+  .closing {
+    top: 60%;
+  }
+  .distance {
+    margin-top: 1rem;
+  }
 }

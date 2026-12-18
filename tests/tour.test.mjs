@@ -13,8 +13,8 @@ after(async () => {
   await server?.close()
 })
 
-async function openTour(t, fallback = false) {
-  const page = await browser.newPage()
+async function openTour(t, fallback = false, options = {}) {
+  const page = await browser.newPage(options)
   const errors = []
   t.after(async () => {
     await page.close()
@@ -57,49 +57,54 @@ test('stars drift until playback is paused', async (t) => {
   assert.equal(await drift(), paused)
 })
 
-test('wheel bursts stop at one scene and small gestures settle back', async (t) => {
+test('scrolling over Earth keeps small movements and limits queued travel', async (t) => {
   const page = await openTour(t)
   await page.getByRole('button', { name: 'Pause rotation' }).click()
-  await page.mouse.move(900, 380)
-  const settled = async (chapter) => {
-    await page.waitForFunction(
-      (y) =>
-        window.scrollY === y &&
-        getComputedStyle(document.querySelector('article')).opacity === '1',
-      chapter * 1150,
-    )
-  }
+  const cursor = () =>
+    page.locator('canvas').evaluate((el) => getComputedStyle(el).cursor)
+  await page.mouse.move(50, 50)
+  assert.equal(await cursor(), 'auto')
+  await page.mouse.move(640, 600)
+  assert.equal(await cursor(), 'none')
+  await page.getByText('Explore', { exact: true }).waitFor()
+  const settled = async (y) =>
+    page.waitForFunction((target) => scrollY === target, y)
   await page.mouse.wheel(0, 100)
-  await page.waitForFunction(() => window.scrollY > 20)
-  await settled(0)
-  // A continuous wheel burst must not queue chapters after arrival.
-  for (let i = 0; i < 17; i++) {
-    await page.mouse.wheel(0, 4800)
-    await page.waitForTimeout(80)
-  }
+  await settled(100)
   await page.waitForTimeout(300)
-  await settled(1)
+  assert.equal(await page.evaluate(() => scrollY), 100)
+  await page.mouse.wheel(0, 18000)
+  await settled(514)
+  await page.mouse.wheel(0, 18000)
+  await page.waitForFunction(() => scrollY > 535)
   await page.mouse.wheel(0, -18000)
-  await settled(0)
-  // Stop within the former half-faded range, in both directions.
-  await page.mouse.wheel(0, 420)
-  await settled(1)
-  await page.waitForURL('**/#prologue')
-  await page.mouse.wheel(0, -420)
-  await settled(0)
-  await page.mouse.wheel(0, 420)
-  await page.waitForFunction(() => window.scrollY > 350)
+  await page.waitForFunction(() => scrollY < 514)
   await page.keyboard.press('End')
-  await settled(20)
+  await settled(25 * 1150)
 })
 
 test('WebGPU renders the linked planet and supports focus mode', async (t) => {
   const page = await openTour(t)
   const canvas = page.locator('canvas')
   await page.getByRole('button', { name: 'Pause rotation' }).click()
+  await page.mouse.move(640, 50)
+  await page
+    .locator('.playback')
+    .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
   const earth = await canvas.screenshot()
+  const drag = async (y) => {
+    await page.mouse.move(640, y)
+    await page.mouse.down()
+    await page.mouse.move(760, y, { steps: 4 })
+    await page.mouse.up()
+    return canvas.screenshot()
+  }
+  assert(earth.equals(await drag(50)))
+  assert(!earth.equals(await drag(600)))
+  assert(await page.locator('article').isVisible())
+  await page.getByText('Explore', { exact: true }).waitFor()
   await page.goto(server.resolvedUrls.local[0] + '#saturn')
-  await page.waitForFunction(() => window.scrollY === 14 * 1150)
+  await page.waitForFunction(() => window.scrollY === 19 * 1150)
   await page.waitForFunction(
     () => document.querySelector('.planet').ariaLabel === 'Saturn',
   )
@@ -110,22 +115,99 @@ test('WebGPU renders the linked planet and supports focus mode', async (t) => {
   await page.locator('article').waitFor()
 })
 
-test('restart and keyboard navigation reach all 21 chapter URLs', async (t) => {
+test('restart and keyboard navigation keep one URL across all 21 scenes', async (t) => {
   const page = await openTour(t)
+  const url = server.resolvedUrls.local[0]
   await page.keyboard.press('End')
-  await page.waitForURL('**/#home')
   await page.getByText('Return to the beginning', { exact: false }).click()
-  await page.waitForURL('**/#start')
+  await page.getByRole('heading', { name: 'The Goldilocks Paradox' }).waitFor()
   const chapters = new Set()
-  for (let i = 0; i < 21; i++) {
-    if (i) {
-      const current = page.url()
-      await page.keyboard.press('ArrowDown')
-      await page.waitForURL((url) => url.href !== current)
-    }
-    chapters.add(page.url())
+  for (let i = 0; i < 26; i++) {
+    if (i) await page.keyboard.press('ArrowDown')
+    await page.waitForFunction((y) => scrollY === y, i * 1150)
+    chapters.add(await page.locator('h1').innerText())
+    assert.equal(page.url(), url)
   }
   assert.equal(chapters.size, 21)
+})
+
+test('scrolling drives both Earth sequences in either direction without dragging', async (t) => {
+  const page = await openTour(t)
+  const url = server.resolvedUrls.local[0]
+  await page.goto(url + '#prologue')
+  await page.getByRole('button', { name: 'Pause rotation' }).click()
+  const at = async (position) => {
+    await page.evaluate((y) => scrollTo(0, y), position * 1150)
+    await page.waitForFunction((y) => scrollY === y, position * 1150)
+  }
+  await page.mouse.move(260, 400)
+  await page.mouse.down()
+  await page.mouse.move(510, 400, { steps: 5 })
+  await page.mouse.up()
+  await page.getByText(/100% of today/).waitFor()
+  await at(2)
+  await page.getByText(/69% of today/).waitFor()
+  await at(3)
+  await page.getByText(/156% of today/).waitFor()
+  await at(3.5)
+  await page.waitForFunction(
+    () => getComputedStyle(document.querySelector('article')).opacity === '0',
+  )
+  await at(4)
+  await page.getByRole('heading', { name: 'The Sun' }).waitFor()
+  await at(2)
+  await page.getByText(/69% of today/).waitFor()
+  await at(11)
+  const night = page.getByRole('paragraph').filter({ hasText: 'Long after' })
+  await night.waitFor()
+  await page.mouse.click(1000, 400)
+  const dial = page.getByRole('slider', { name: 'Sunlight' })
+  await dial.waitFor()
+  await page.waitForTimeout(750)
+  const day = await page.locator('canvas').screenshot()
+  await dial.press('End')
+  await page.getByText('0% illuminated', { exact: true }).waitFor()
+  assert(!day.equals(await page.locator('canvas').screenshot()))
+  await page.keyboard.press('Escape')
+  assert(await night.isVisible())
+  await at(12)
+  await page.getByRole('paragraph').filter({ hasText: 'In infrared' }).waitFor()
+  await at(11)
+  await night.waitFor()
+  assert.equal(page.url(), url)
+})
+
+test('Venus and Mars reveal a second surface and reverse with scroll', async (t) => {
+  const page = await openTour(t)
+  await page.getByRole('button', { name: 'Pause rotation' }).click()
+  const globe = () =>
+    page.screenshot({ clip: { x: 120, y: 190, width: 370, height: 270 } })
+  for (const [hash, copy] of [
+    ['venus', 'Radar passes'],
+    ['mars', 'Fill the northern'],
+  ]) {
+    await page.goto(server.resolvedUrls.local[0] + '#' + hash)
+    await page.waitForFunction(
+      (name) =>
+        document.querySelector('.planet').ariaLabel.toLowerCase() === name,
+      hash,
+    )
+    const first = await globe()
+    await page.mouse.move(260, 400)
+    await page.mouse.down()
+    await page.mouse.move(760, 420, { steps: 4 })
+    await page.mouse.up()
+    assert(!first.equals(await globe()))
+    await page.keyboard.press('ArrowDown')
+    await page.getByRole('paragraph').filter({ hasText: copy }).waitFor()
+    assert(!first.equals(await globe()))
+    await page.keyboard.press('ArrowUp')
+    await page
+      .getByRole('paragraph')
+      .filter({ hasText: copy })
+      .waitFor({ state: 'hidden' })
+    assert(first.equals(await globe()))
+  }
 })
 
 test('reduced motion and still images work without WebGPU', async (t) => {
@@ -140,4 +222,55 @@ test('reduced motion and still images work without WebGPU', async (t) => {
   await page
     .locator('.planet img[src$="Neptune.webp"]')
     .evaluate((img) => img.decode())
+})
+
+test('moon passages keep their subject in focus mode', async (t) => {
+  const page = await openTour(t)
+  for (const [hash, name] of [
+    ['jupiter-story', 'Europa'],
+    ['saturn-story', 'Enceladus'],
+  ]) {
+    await page.goto(server.resolvedUrls.local[0] + '#' + hash)
+    await page.getByRole('img', { name }).waitFor()
+    await page.keyboard.press('f')
+    await page.getByRole('heading', { name, level: 2 }).waitFor()
+    await page.keyboard.press('Escape')
+  }
+})
+
+test('still views show the night hemisphere, northern ocean and moons', async (t) => {
+  const page = await openTour(t, true)
+  for (const [step, name] of [
+    [11, 'Earth-night'],
+    [12, 'Earth-heat'],
+    [14, 'Mars'],
+    [15, 'Mars-ocean'],
+    [16, 'Mars-pole'],
+    [18, 'Europa'],
+    [20, 'Enceladus'],
+  ]) {
+    await page.evaluate((y) => window.scrollTo(0, y), step * 1150)
+    await page
+      .locator('.planet img[src="/views/' + name + '.webp"]')
+      .evaluate((img) => img.decode())
+  }
+})
+
+test('tap a companion moon, zoom the still and return to its parent', async (t) => {
+  const page = await openTour(t, true, {
+    hasTouch: true,
+    viewport: { width: 390, height: 844 },
+  })
+  await page.goto(server.resolvedUrls.local[0] + '#jupiter')
+  const moon = page.locator('img[src$="Europa.webp"]')
+  await moon.evaluate((img) => img.decode())
+  const y = await page.evaluate(() => scrollY)
+  const box = await moon.boundingBox()
+  await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2)
+  await page.getByRole('heading', { name: 'Europa' }).waitFor()
+  await page.getByRole('slider', { name: 'Zoom' }).fill('2')
+  await page.getByText('2.0×').waitFor()
+  await page.getByRole('button', { name: 'Back to story' }).tap()
+  await page.getByRole('heading', { name: 'Jupiter' }).waitFor()
+  assert.equal(await page.evaluate(() => scrollY), y)
 })

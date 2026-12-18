@@ -52,4 +52,16 @@ export const bodies = [
     diameter: '49,528',
     year: '165 years',
   },
+  {
+    name: 'Europa',
+    type: 'Moon of Jupiter',
+    diameter: '3,100',
+    year: '3.5 days',
+  },
+  {
+    name: 'Enceladus',
+    type: 'Moon of Saturn',
+    diameter: '504',
+    year: '32.9 hours',
+  },
 ]
