@@ -1,5 +1,10 @@
 import { bodies } from './bodies.ts'
 
+// The aspect ratio the camera marks were composed at.
+export const DESIGN_ASPECT = 1.55
+// Scroll distance of one passage, in CSS pixels.
+export const STEP = 1150
+
 // Camera marks in viewport coordinates. Radius is measured in screen heights.
 type Shot = {
   moon?: number
@@ -301,17 +306,28 @@ export const slug = (i: number) =>
         ? 'home'
         : bodies[shots[i]!.body]!.name.toLowerCase() + (i % 2 ? '-story' : '')
 
-function smooth(t: number) {
-  t = Math.max(0, Math.min(1, t))
+export const clamp = (value: number, min: number, max: number) =>
+  Math.max(min, Math.min(max, value))
+
+// The world a shot is about: its moon when it has one.
+export const subject = (shot: Shot) => shot.moon ?? shot.body
+
+// After the opening, planets shrink as the viewport narrows below the design aspect.
+export function viewScale(position: number, aspect: number) {
+  return 1 - Math.min(1, position) * Math.max(0, 1 - aspect / DESIGN_ASPECT)
+}
+
+export function smooth(t: number) {
+  t = clamp(t, 0, 1)
   return t * t * (3 - 2 * t)
 }
 
 // In portrait the reading column sits below the system. Keep relative distances in planet units.
 function frameY(y: number, aspect: number) {
-  return aspect <= 0.8 ? 0.29 + ((y - 0.5) * aspect) / 1.55 : y
+  return aspect <= 0.8 ? 0.29 + ((y - 0.5) * aspect) / DESIGN_ASPECT : y
 }
 
-export function flight(position: number, cooling = 0, aspect = 1.55) {
+export function flight(position: number, cooling = 0, aspect = DESIGN_ASPECT) {
   const i = Math.floor(position)
   const shot = (index: number) => {
     const s = shots[index]!
@@ -357,7 +373,7 @@ export function flight(position: number, cooling = 0, aspect = 1.55) {
   const leave = smooth(t / 0.9)
   const arrive = smooth((t - 0.13) / 0.87)
   // The Sun starts at the sunrise on Earth's present-day limb.
-  const scale = orbit.radius * Math.min(1, aspect / 1.55)
+  const scale = orbit.radius * Math.min(1, aspect / DESIGN_ASPECT)
   const originX =
     i === 1 ? orbit.x + (scale * 0.775) / aspect : 0.5 - side * 0.095
   const originY =
@@ -385,26 +401,29 @@ export function flight(position: number, cooling = 0, aspect = 1.55) {
 }
 
 // The moons come into view beyond the retreating limb, then leave with their parent.
-export function moonAt(position: number, aspect = 1.55) {
+export function moonAt(position: number, aspect = DESIGN_ASPECT) {
   const europa = position < 13.5
+  const body = europa ? 9 : 10
   const t = position - (europa ? 13 : 15)
   // Show the companion beside its parent before the close pass.
   const distant = 1 - smooth((Math.abs(t + 1) - 0.1) / 0.1)
   if (distant > 0)
-    return [
-      europa ? 0.519 : 0.53,
-      frameY(europa ? 0.22 : 0.68, aspect),
-      0.035 * distant,
-      0.7,
-    ]
+    return {
+      body,
+      x: europa ? 0.519 : 0.53,
+      y: frameY(europa ? 0.22 : 0.68, aspect),
+      radius: 0.035 * distant,
+      phase: 0.7,
+    }
   const approach = smooth((t + 0.31) / 0.23)
   const exit = smooth((t - 0.12) / 0.23)
   const side = europa ? -1 : 1
   const size = (europa ? 0.178 : 0.15) * approach * (1 - exit)
-  return [
-    europa ? 0.427 : 0.574,
-    frameY(0.5 + side * (0.4 * (1 - approach) + 0.48 * exit), aspect),
-    size,
-    0.76,
-  ]
+  return {
+    body,
+    x: europa ? 0.427 : 0.574,
+    y: frameY(0.5 + side * (0.4 * (1 - approach) + 0.48 * exit), aspect),
+    radius: size,
+    phase: 0.76,
+  }
 }

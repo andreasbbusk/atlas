@@ -2,7 +2,14 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { createScene } from '../core/scene'
 import { bodies } from '../core/bodies'
-import { flight, moonAt, shots } from '../core/journey'
+import {
+  DESIGN_ASPECT,
+  flight,
+  moonAt,
+  shots,
+  subject,
+  viewScale,
+} from '../core/journey'
 
 const emit = defineEmits<{ live: [boolean]; explore: [number]; dblclick: [] }>()
 const props = defineProps<{
@@ -17,10 +24,7 @@ const props = defineProps<{
 }>()
 const canvas = ref<HTMLCanvasElement>()
 const rendered = ref<number>()
-const index = computed(() => {
-  const shot = shots[Math.round(props.position)]!
-  return shot.moon ?? shot.body
-})
+const index = computed(() => subject(shots[Math.round(props.position)]!))
 const aspect = ref(window.innerWidth / window.innerHeight)
 const projected = computed(() => {
   if (props.focused) {
@@ -35,10 +39,8 @@ const projected = computed(() => {
     ]
   }
   const marks = flight(props.position, props.cooling, aspect.value)
-  const [x, y, radius] = moonAt(props.position, aspect.value)
-  return radius
-    ? [...marks, { body: props.position < 13.5 ? 9 : 10, x: x!, y: y!, radius }]
-    : marks
+  const moon = moonAt(props.position, aspect.value)
+  return moon.radius ? [...marks, moon] : marks
 })
 function still(body: number) {
   const name = bodies[body]!.name
@@ -152,10 +154,9 @@ const cursor = computed(() => {
 })
 function hitsBody(event: PointerEvent) {
   const { width: w, height: h, top } = canvas.value!.getBoundingClientRect()
-  const scale = Math.min(1, w / h / 1.55)
   const unit = props.focused
     ? Math.min(h, w)
-    : h * (1 - Math.min(1, props.position) * (1 - scale))
+    : h * viewScale(props.position, w / h)
   const hit = (x: number, y: number, radius: number) =>
     Math.hypot(event.clientX - x * w, event.clientY - top - y * h) <
     radius * unit
@@ -243,7 +244,7 @@ function release(event: PointerEvent) {
               ? 'min(100vh, 100vw)'
               : position < 1
                 ? '100vh'
-                : 'min(100vh, 64.516vw)') +
+                : `min(100vh, ${100 / DESIGN_ASPECT}vw)`) +
             ')',
         }"
       />

@@ -11,7 +11,7 @@ import {
 } from 'vgpu'
 import shader from './planet.wgsl'
 import { bodies } from './bodies'
-import { flight, moonAt, shots } from './journey'
+import { clamp, flight, moonAt, shots, viewScale } from './journey'
 
 animate.addEffect(vgpuEffect)
 
@@ -188,13 +188,13 @@ export async function createScene(
         if (travel) inspection = [0, 0]
         if (focused) {
           inspection[0] -= dx
-          inspection[1] = Math.max(-1.4, Math.min(1.4, inspection[1] + dy))
+          inspection[1] = clamp(inspection[1] + dy, -1.4, 1.4)
         } else {
           spin += dx
-          tilt = Math.max(-1.4, Math.min(1.4, tilt + dy))
+          tilt = clamp(tilt + dy, -1.4, 1.4)
         }
-        // Keep the opening horizon at the same height as the viewport narrows.
-        const scale = 1 - Math.min(1, position) * Math.max(0, 1 - aspect / 1.55)
+        const scale = viewScale(position, aspect)
+        const moon = moonAt(position, aspect)
         const mark = (s: typeof first) => [s.x, s.y, s.radius * scale, s.phase]
         planet.set({
           globe,
@@ -213,7 +213,7 @@ export async function createScene(
             travel: position,
             bodies: [first.body, second.body],
             first: mark(first),
-            moon: moonAt(position, aspect),
+            moon: [moon.x, moon.y, moon.radius, moon.phase],
             second: b ? mark(b) : [0, 0, 0, 0],
           },
         })

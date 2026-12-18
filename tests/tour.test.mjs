@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
 import { preview } from 'vite-plus'
+import { STEP } from '../src/core/journey.ts'
 
 let server, browser
 before(async () => {
@@ -80,7 +81,7 @@ test('scrolling over Earth keeps small movements and limits queued travel', asyn
   await page.mouse.wheel(0, -18000)
   await page.waitForFunction(() => scrollY < 514)
   await page.keyboard.press('End')
-  await settled(25 * 1150)
+  await settled(25 * STEP)
 })
 
 test('WebGPU renders the linked planet and supports focus mode', async (t) => {
@@ -104,7 +105,7 @@ test('WebGPU renders the linked planet and supports focus mode', async (t) => {
   assert(await page.locator('article').isVisible())
   await page.getByText('Explore', { exact: true }).waitFor()
   await page.goto(server.resolvedUrls.local[0] + '#saturn')
-  await page.waitForFunction(() => window.scrollY === 19 * 1150)
+  await page.waitForFunction((y) => window.scrollY === y, 19 * STEP)
   await page.waitForFunction(
     () => document.querySelector('.planet').ariaLabel === 'Saturn',
   )
@@ -124,7 +125,7 @@ test('restart and keyboard navigation keep one URL across all 21 scenes', async 
   const chapters = new Set()
   for (let i = 0; i < 26; i++) {
     if (i) await page.keyboard.press('ArrowDown')
-    await page.waitForFunction((y) => scrollY === y, i * 1150)
+    await page.waitForFunction((y) => scrollY === y, i * STEP)
     chapters.add(await page.locator('h1').innerText())
     assert.equal(page.url(), url)
   }
@@ -137,8 +138,8 @@ test('scrolling drives both Earth sequences in either direction without dragging
   await page.goto(url + '#prologue')
   await page.getByRole('button', { name: 'Pause rotation' }).click()
   const at = async (position) => {
-    await page.evaluate((y) => scrollTo(0, y), position * 1150)
-    await page.waitForFunction((y) => scrollY === y, position * 1150)
+    await page.evaluate((y) => scrollTo(0, y), position * STEP)
+    await page.waitForFunction((y) => scrollY === y, position * STEP)
   }
   await page.mouse.move(260, 400)
   await page.mouse.down()
@@ -249,7 +250,7 @@ test('still views show the night hemisphere, northern ocean and moons', async (t
     [18, 'Europa'],
     [20, 'Enceladus'],
   ]) {
-    await page.evaluate((y) => window.scrollTo(0, y), step * 1150)
+    await page.evaluate((y) => window.scrollTo(0, y), step * STEP)
     await page
       .locator('.planet img[src="/views/' + name + '.webp"]')
       .evaluate((img) => img.decode())

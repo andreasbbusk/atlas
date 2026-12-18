@@ -4,7 +4,16 @@ import Lenis from 'lenis'
 import 'lenis/dist/lenis.css'
 import Scene from './components/Scene.vue'
 import { bodies } from './core/bodies'
-import { end, passages, shots, slug, storyAt } from './core/journey'
+import {
+  STEP as step,
+  end,
+  passages,
+  shots,
+  slug,
+  smooth,
+  storyAt,
+  subject,
+} from './core/journey'
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const paused = ref(reduced)
@@ -27,14 +36,13 @@ const lit = computed(() =>
 const live = ref(false)
 
 const position = ref(0)
-const step = 1150
 const chapter = computed(() => Math.round(position.value))
 const passage = computed(() => passages[chapter.value]!)
 const shot = computed(() => shots[passage.value.chapter]!)
 const lines = computed(() =>
   passages.filter((p) => p.chapter === passage.value.chapter),
 )
-const featured = computed(() => shot.value.moon ?? shot.value.body)
+const featured = computed(() => subject(shot.value))
 const body = computed(() => bodies[exploring.value ?? featured.value]!)
 const view = computed(() =>
   storyAt(reduced || focused.value ? chapter.value : position.value),
@@ -78,7 +86,7 @@ function select(i: number, immediate = false) {
   lenis.scrollTo(target * step, {
     immediate: reduced || immediate,
     duration: 1.05,
-    easing: (t) => t * t * (3 - 2 * t),
+    easing: smooth,
   })
 }
 function explore(id = featured.value) {
@@ -99,7 +107,7 @@ function toggleFocus() {
 const camera = computed(() => {
   if (!focused.value || exploring.value === featured.value)
     return view.value.camera
-  return shots.findIndex((s) => (s.moon ?? s.body) === exploring.value)
+  return shots.findIndex((s) => subject(s) === exploring.value)
 })
 function fromHash() {
   if (focused.value) leave()
