@@ -12,26 +12,50 @@ import {
   viewScale,
 } from '../core/journey'
 
-const emit = defineEmits<{ live: [boolean]; explore: [number]; dblclick: [] }>()
+const emit = defineEmits<{
+  live: [boolean]
+  explore: [number]
+  rotate: [number, number]
+  dblclick: []
+}>()
 const props = defineProps<{
   angle: number
   zoom: number
+  aim: number[]
+  selected: number
+  worldOnLeft: boolean
   position: number
   cooling: number
   reveal: number
   paused: boolean
   reduced: boolean
-  focused: boolean
+  exploring: number | undefined
 }>()
+const focused = computed(() => props.exploring !== undefined)
 const canvas = ref<HTMLCanvasElement>()
 const rendered = ref<number>()
-const index = computed(() => subject(shots[Math.round(props.position)]!))
+const index = computed(
+  () => props.exploring ?? subject(shots[Math.round(props.position)]!),
+)
 const aspect = ref(window.innerWidth / window.innerHeight)
+const centre = computed(() =>
+  aspect.value < 1.15
+    ? { x: 0.5, y: 0.32, size: Math.min(1, 0.51 / aspect.value) }
+    : {
+        x: props.worldOnLeft ? 0.34 : 0.66,
+        y: 0.5,
+        size: Math.min(1, 0.66 * aspect.value),
+      },
+)
 const projected = computed(() => {
-  if (props.focused) {
+  if (focused.value) {
     const body = index.value
     return [
-      { body, x: 0.5, y: 0.5, radius: focusRadius(body) },
+      {
+        body,
+        ...centre.value,
+        radius: focusRadius(body) * centre.value.size * props.zoom,
+      },
     ]
   }
   const marks = flight(props.position, props.cooling, aspect.value)
@@ -39,8 +63,10 @@ const projected = computed(() => {
   return moon.radius ? [...marks, moon] : marks
 })
 const still = (body: number) =>
-  storyStill(Math.round(props.position), body, props.reveal) ??
-  bodies[body]!.name
+  focused.value
+    ? 'inspect/' + bodies[body]!.name + '-' + props.selected
+    : (storyStill(Math.round(props.position), body, props.reveal) ??
+      bodies[body]!.name)
 let scene: Awaited<ReturnType<typeof createScene>> | undefined
 let raf = 0
 let last = 0
@@ -72,6 +98,9 @@ function draw(time: number) {
         cooling: props.cooling,
         reveal: props.reveal,
         angle: props.angle,
+        aim: props.aim,
+        centre: centre.value,
+        zoom: props.zoom,
         delta: props.paused ? 0 : delta,
       })
       if (!dirty) {
@@ -90,7 +119,7 @@ onMounted(async () => {
   try {
     scene = await createScene(canvas.value!, fail)
     if (disposed) return stop()
-    scene.focus(props.focused, true)
+    scene.focus(props.exploring, true)
     raf = requestAnimationFrame(draw)
   } catch (error) {
     fail(error)
@@ -102,11 +131,13 @@ watch(
     () => props.cooling,
     () => props.reveal,
     () => props.angle,
+    () => props.aim,
+    () => props.zoom,
   ],
   () => (dirty = true),
 )
 watch(
-  () => props.focused,
+  () => props.exploring,
   (value) => {
     scene?.focus(value, props.reduced)
     dirty = true
@@ -122,7 +153,7 @@ const dragging = ref(false)
 const rotatable = computed(
   () =>
     rendered.value !== undefined &&
-    (props.focused || !shots[Math.round(props.position)]!.locked),
+    (focused.value || !shots[Math.round(props.position)]!.locked),
 )
 const pointer = ref<PointerEvent>()
 const target = computed(() => pointer.value && hitsBody(pointer.value))
@@ -131,7 +162,7 @@ const cursor = computed(() => {
   if (
     !event ||
     event.pointerType === 'touch' ||
-    props.focused ||
+    focused.value ||
     dragging.value ||
     target.value === undefined
   )
@@ -140,7 +171,7 @@ const cursor = computed(() => {
 })
 function hitsBody(event: PointerEvent) {
   const { width: w, height: h, top } = canvas.value!.getBoundingClientRect()
-  const unit = props.focused
+  const unit = focused.value
     ? Math.min(h, w)
     : h * viewScale(props.position, w / h)
   const hit = (x: number, y: number, radius: number) =>
@@ -164,10 +195,19 @@ function drag(event: PointerEvent) {
   dragging.value = true
   press = event
   if (!rotatable.value) return
-  scene?.rotate(
-    dx / canvas.value!.clientWidth,
-    props.focused || event.pointerType !== 'touch' ? dy * 0.005 : 0,
-  )
+  const { clientWidth, clientHeight } = canvas.value!
+  if (focused.value) {
+    emit(
+      'rotate',
+      dx / (Math.min(clientWidth, clientHeight) * props.zoom),
+      (dy * 0.005) / props.zoom,
+    )
+  } else {
+    scene?.rotate(
+      dx / clientWidth,
+      event.pointerType === 'touch' ? 0 : dy * 0.005,
+    )
+  }
   dirty = true
 }
 function release(event: PointerEvent) {
@@ -175,7 +215,7 @@ function release(event: PointerEvent) {
   const id = hitsBody(event)
   if (
     event.type === 'pointerup' &&
-    !props.focused &&
+    !focused.value &&
     !dragging.value &&
     id !== undefined &&
     id === hitsBody(press)
@@ -204,23 +244,23 @@ function release(event: PointerEvent) {
     @lostpointercapture="release"
     @pointerleave="pointer = undefined"
   >
-    <template v-if="rendered === undefined">
+    <TransitionGroup v-if="rendered === undefined" name="still" :css="!reduced">
       <img
         v-for="s of projected"
-        :key="s.body"
+        :key="focused ? still(s.body) : s.body"
+        :class="{ inspected: focused }"
         :src="'/views/' + still(s.body) + '.webp'"
         alt=""
         :style="{
-          scale: focused ? zoom : 1,
           filter:
-            s.body === 3 && cooling
+            !focused && s.body === 3 && cooling
               ? `brightness(${1 + Math.abs(cooling) * 0.28}) saturate(${1 - cooling * 0.8})`
               : undefined,
           left: s.x * 100 + '%',
           top: s.y * 100 + '%',
           width:
             'calc(' +
-            s.radius / stillRadius(s.body) +
+            (focused ? centre.size * zoom : s.radius / stillRadius(s.body)) +
             ' * ' +
             (focused
               ? 'min(100vh, 100vw)'
@@ -230,7 +270,7 @@ function release(event: PointerEvent) {
             ')',
         }"
       />
-    </template>
+    </TransitionGroup>
     <canvas
       ref="canvas"
       :style="{ visibility: rendered === undefined ? 'hidden' : 'visible' }"

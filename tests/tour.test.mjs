@@ -96,8 +96,12 @@ test('WebGPU renders the linked planet and supports focus mode', async (t) => {
   await page.getByRole('button', { name: 'Pause rotation' }).click()
   await page.mouse.move(640, 50)
   await page
-    .locator('.playback')
-    .evaluate((el) => Promise.all(el.getAnimations().map((a) => a.finished)))
+    .locator('article, .playback')
+    .evaluateAll((els) =>
+      Promise.all(
+        els.flatMap((el) => el.getAnimations().map((a) => a.finished)),
+      ),
+    )
   const earth = await canvas.screenshot()
   const drag = async (y) => {
     await page.mouse.move(640, y)
@@ -279,5 +283,101 @@ test('tap a companion moon, zoom the still and return to its parent', async (t) 
   await page.getByText('2.0×').waitFor()
   await page.getByRole('button', { name: 'Back to story' }).tap()
   await page.getByRole('heading', { name: 'Jupiter' }).waitFor()
+  assert.equal(await page.evaluate(() => scrollY), y)
+})
+
+test('guided views change the live layer and reset the camera', async (t) => {
+  const page = await openTour(t, false, { reducedMotion: 'reduce' })
+  await page.goto(server.resolvedUrls.local[0] + '#venus')
+  await page.locator('.playback').waitFor()
+  await page.keyboard.press('f')
+  const globe = () =>
+    page.screenshot({ clip: { x: 270, y: 200, width: 320, height: 320 } })
+  const clouds = await globe()
+  await page.getByRole('button', { name: /Radar/ }).click()
+  assert(!clouds.equals(await globe()))
+  const zoom = page.getByRole('slider', { name: 'Zoom' })
+  await zoom.fill('2')
+  await page.getByRole('button', { name: /Cloud deck/ }).click()
+  assert.equal(await zoom.inputValue(), '1')
+  assert(clouds.equals(await globe()))
+})
+
+test('all guided stills load on a phone without WebGPU', async (t) => {
+  const page = await openTour(t, true, {
+    viewport: { width: 390, height: 844 },
+  })
+  for (const hash of [
+    'sun',
+    'mercury',
+    'venus',
+    'earth',
+    'mars',
+    'jupiter',
+    'saturn',
+    'uranus',
+    'neptune',
+    'jupiter-story',
+    'saturn-story',
+  ]) {
+    await page.goto(server.resolvedUrls.local[0] + '#' + hash)
+    await page.waitForFunction((y) => scrollY === y, step(hash) * STEP)
+    await page.keyboard.press('f')
+    const name = await page.locator('h2').innerText()
+    for (let i = 0; i < 3; i++) {
+      await page.locator('.choices button').nth(i).click()
+      await page
+        .locator(`img[src="/views/inspect/${name}-${i}.webp"]`)
+        .evaluate((img) => img.decode())
+    }
+    await page.keyboard.press('Escape')
+  }
+})
+
+test('story close-ups follow the reveal and return to the same passage', async (t) => {
+  const page = await openTour(t, true)
+  for (const [hash, before, after] of [
+    ['venus', 'Cloud deck', 'Radar'],
+    ['earth', 'Night lights', 'Infrared'],
+    ['mars', 'Lowlands', 'Ocean'],
+  ]) {
+    await page.goto(server.resolvedUrls.local[0] + '#' + hash)
+    for (const title of [before, after]) {
+      if (title === after) await page.keyboard.press('ArrowDown')
+      const invitation = page.locator('.close-up')
+      const label = await invitation.innerText()
+      const y = await page.evaluate(() => scrollY)
+      await invitation.click()
+      assert.match(
+        await page.locator('[aria-pressed=true]').innerText(),
+        new RegExp(title),
+      )
+      await page.getByRole('button', { name: 'Back to story' }).click()
+      assert.equal(await invitation.innerText(), label)
+      assert.equal(await page.evaluate(() => scrollY), y)
+    }
+  }
+})
+
+test('leaving totality keeps the Moon over the Sun just before the chapter boundary', async (t) => {
+  const page = await openTour(t)
+  await page.clock.install()
+  await page.reload()
+  await page.getByRole('button', { name: 'Pause rotation' }).click()
+  // The Sun fills the frame while Earth is still the outgoing texture.
+  const y = Math.round((step('sun') - 0.09) * STEP)
+  await page.evaluate((offset) => scrollTo(0, offset), y)
+  await page.getByRole('button', { name: 'See totality' }).click()
+  await page.clock.pauseAt(new Date(Date.now() + 2000))
+  await page.clock.runFor(64)
+  const centre = () =>
+    page.screenshot({ clip: { x: 830, y: 345, width: 30, height: 30 } })
+  const totality = await centre()
+  await page.keyboard.press('Escape')
+  await page.clock.runFor(112)
+  assert(totality.equals(await centre()))
+  await page.clock.fastForward(1100)
+  await page.clock.runFor(64)
+  assert(!totality.equals(await centre()))
   assert.equal(await page.evaluate(() => scrollY), y)
 })

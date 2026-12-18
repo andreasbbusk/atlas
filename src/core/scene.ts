@@ -1,5 +1,4 @@
 import { animate } from 'motion'
-import { vgpuEffect } from 'motion/vgpu'
 import { effect, frame, init, sampler, surface, texture } from 'vgpu'
 import shader from './planet.wgsl'
 import { detailMap, focusRadius, surfaceMap } from './bodies'
@@ -14,14 +13,15 @@ import {
 } from './journey'
 import { textureCache } from './textures'
 
-animate.addEffect(vgpuEffect)
-
 export type View = {
   position: number
   cooling: number
   reveal: number
   // Light angle in degrees, set by the dial in focus mode.
   angle: number
+  aim: number[]
+  centre: { x: number; y: number; size: number }
+  zoom: number
   // Seconds since the last frame; zero while paused.
   delta: number
 }
@@ -95,7 +95,8 @@ export async function createScene(
           cooling: 0,
           reveal: 0,
           look: [0, 0, 0, 0],
-          inspection: [0, 0],
+          aim: [0, 0, 0, 0],
+          centre: [0.5, 0.5],
           spin: 0,
           tilt: 0,
           focus: 0,
@@ -104,7 +105,7 @@ export async function createScene(
           night: 0,
           homeSun: 0,
           flare: 0,
-          lunar: 0,
+          subject: -1,
           moonBody: 9,
           focusRadius: 0.37,
         },
@@ -117,36 +118,49 @@ export async function createScene(
     let lastPosition = 0
     let lastReveal = 0
     let focused = false
-    let inspection: [number, number] = [0, 0]
+    let subject = -1
+    let focus = 0
+    let drawnFocus = 0
     let animation: ReturnType<typeof animate> | undefined
     let previous = -1
     return {
       get moving() {
-        return animation?.state === 'running'
+        return animation?.state === 'running' || drawnFocus !== focus
       },
-      focus(value: boolean, reduced: boolean) {
-        focused = value
-        if (value) inspection = [0, 0]
+      focus(body: number | undefined, reduced: boolean) {
         animation?.stop()
-        if (reduced) planet.set({ params: { focus: +value } })
-        else
-          animation = animate(
-            planet,
-            { 'params.focus': [+!value, +value] },
-            { duration: 0.65, ease: [0.77, 0, 0.175, 1] },
-          )
-      },
-      // Turn the globe by a drag; the next render draws it.
-      rotate(dx: number, dy: number) {
-        if (focused) {
-          inspection[0] -= dx
-          inspection[1] = clamp(inspection[1] + dy, -1.4, 1.4)
-        } else {
-          spin += dx
-          tilt = clamp(tilt + dy, -1.4, 1.4)
+        focused = body !== undefined
+        if (body !== undefined) {
+          if (body !== subject) focus = 0
+          subject = body
         }
+        // Reverse from the current frame if the user backs out mid-flight.
+        const target = Number(focused)
+        if (reduced || focus === target) focus = target
+        else
+          animation = animate(focus, target, {
+            duration:
+              (focused ? 1.12 : 0.95) * Math.sqrt(Math.abs(target - focus)),
+            ease: [0.45, 0, 0.22, 1],
+            onUpdate: (value) => {
+              focus = value
+            },
+          })
       },
-      render({ position, cooling, reveal, angle, delta }: View) {
+      rotate(dx: number, dy: number) {
+        spin += dx
+        tilt = clamp(tilt + dy, -1.4, 1.4)
+      },
+      render({
+        position,
+        cooling,
+        reveal,
+        angle,
+        delta,
+        aim,
+        centre,
+        zoom,
+      }: View) {
         const aspect = canvas.clientWidth / canvas.clientHeight
         const [a, b] = flight(position, cooling, aspect)
         const first = a!
@@ -156,7 +170,12 @@ export async function createScene(
           previous = pair
           // Keep the next approach and the return trip ready.
           const files = []
-          for (const shot of [shots[pair - 1], first, second, shots[pair + 2]]) {
+          for (const shot of [
+            shots[pair - 1],
+            first,
+            second,
+            shots[pair + 2],
+          ]) {
             if (!shot) continue
             files.push(surfaceMap(shot.body))
             const detail = detailMap(shot.body)
@@ -179,14 +198,16 @@ export async function createScene(
         lastPosition = position
         spin *= retain
         tilt *= retain
-        if (travel) inspection = [0, 0]
+        if (travel && !focused && focus > 0) {
+          animation?.stop()
+          focus = 0
+        }
         const scale = viewScale(position, aspect)
         const mark = (s: typeof first) => [s.x, s.y, s.radius * scale, s.phase]
         const firstMark = mark(first)
         const secondMark = b ? mark(b) : [0, 0, 0, 0]
         const moon = moonAt(position, aspect)
         const story = effectsAt(position)
-        const lunar = shots[Math.round(position)]?.moon !== undefined
         planet.set({
           globe,
           neighbor,
@@ -198,7 +219,8 @@ export async function createScene(
             cooling,
             reveal,
             look: [...first.look, ...second.look],
-            inspection,
+            aim: [...aim, zoom * centre.size],
+            centre: [centre.x, centre.y],
             spin: spin + 0.017 * Math.sin(elapsed * 0.17),
             tilt,
             travel: position,
@@ -212,8 +234,9 @@ export async function createScene(
               moon.phase,
             ],
             moonBody: moon.body,
-            lunar: +lunar,
-            focusRadius: focusRadius(lunar ? moon.body : first.body),
+            subject,
+            focus,
+            focusRadius: focusRadius(subject < 0 ? first.body : subject),
             veil: story.veil,
             night: story.night,
             homeSun: story.homeSun,
@@ -232,6 +255,7 @@ export async function createScene(
           },
         })
         frame(gpu, (f) => f.pass(output, planet))
+        drawnFocus = focus
         return true
       },
       dispose() {

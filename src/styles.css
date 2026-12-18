@@ -82,6 +82,17 @@ canvas,
   translate: -50% -50%;
   pointer-events: none;
 }
+.planet img.inspected {
+  mask-image: radial-gradient(closest-side, black 93%, transparent);
+}
+.still-enter-active,
+.still-leave-active {
+  transition: opacity 0.55s ease;
+}
+.still-enter-from,
+.still-leave-to {
+  opacity: 0;
+}
 .planet {
   touch-action: pan-y pinch-zoom;
 }
@@ -164,8 +175,7 @@ p {
   top: 68%;
 }
 .controls,
-.hint,
-.facts {
+.hint {
   position: fixed;
   bottom: 4vh;
 }
@@ -218,6 +228,30 @@ button svg {
   background: #03050b80;
   border: 1px solid #faf9f64d;
   font-size: 0.94rem;
+}
+.close-up {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: clamp(8px, 2vh, 22px);
+  color: #ffda99;
+  font-size: 0.95rem;
+}
+.close-up:disabled {
+  pointer-events: none;
+}
+@media (aspect-ratio >= 1.15) {
+  .guide.mirrored {
+    left: auto;
+    right: 4vw;
+  }
+  .shade.mirrored {
+    scale: -1 1;
+  }
+  .rotate.mirrored {
+    right: auto;
+    left: 4vw;
+  }
 }
 .controls.inspecting {
   inset: 4vh 4vw auto;
@@ -279,36 +313,100 @@ button svg {
     scale: 0.86;
   }
 }
-.facts,
-.rotate,
-.dial {
+.guide {
   position: fixed;
+  inset: 14dvh auto 4dvh 4vw;
+  display: flex;
+  flex-direction: column;
+  justify-content: safe center;
+  width: min(30vw, 420px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  color: #b6c8dd;
   font-size: 0.9rem;
-  color: #c1d5e8;
-  text-shadow: 0 1px 6px #03050b;
+  line-height: 1.5;
 }
-.facts {
-  left: 4vw;
-  line-height: 1.55;
-  pointer-events: none;
+.shade::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background: linear-gradient(
+    90deg,
+    #020611f5 0%,
+    #020611ed 27%,
+    #020611bd 34%,
+    transparent 52%
+  );
+}
+.planet.focused ~ .shade::after {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shade::after {
+    transition: opacity 0.48s ease;
+  }
+  .guide,
+  .rotate,
+  article {
+    animation: arrive 0.48s 0.12s ease-out backwards;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
 }
 .facts h2 {
   color: #faf9f6;
-  font-size: clamp(2rem, 4vw, 4.5rem);
-  margin-bottom: 10px;
+  font-size: min(4.6vw, 4.5rem);
+  margin-bottom: 12px;
+}
+.choices {
+  display: flex;
+  gap: 12px;
+  margin: clamp(18px, 4vh, 42px) 0 16px;
+}
+.choices button {
+  flex: 1;
+  text-align: left;
+  border-top: 1px solid #a7bfd95c;
+  color: #bcc7d7;
+  font-size: clamp(0.78rem, 1.05vw, 1rem);
+  padding-top: 10px;
+}
+.choices span {
+  display: block;
+  font-size: 0.72rem;
+  letter-spacing: 0.12em;
+  margin-bottom: 4px;
+}
+.choices button[aria-pressed='true'] {
+  border-color: #ffda99;
+  color: #ffda99;
+}
+.guide p {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: clamp(0.94rem, 1.16vw, 1.125rem);
+  min-height: 9.3em;
+}
+.instruments {
+  margin-top: 16px;
 }
 .rotate {
+  position: fixed;
   right: 4vw;
-  bottom: 5vh;
+  bottom: 4vh;
+  color: #dae6f5;
+  font-size: 0.875rem;
+  text-shadow: 0 1px 5px #000;
   pointer-events: none;
 }
 .dial {
-  left: 50%;
-  translate: -50%;
-  bottom: 2vh;
-  width: min(36vw, 440px);
+  display: block;
   color: #faf9f6;
-  font-size: 1rem;
 }
 .dial output {
   float: right;
@@ -344,34 +442,74 @@ button svg {
     bottom: auto;
   }
 }
-@media (max-aspect-ratio: 4/5) {
+@media (aspect-ratio < 1.15) {
+  .guide {
+    inset: 55dvh 0 0;
+    width: 100%;
+    padding: 0 6vw 2dvh;
+    justify-content: start;
+    background: linear-gradient(transparent, #03050be6 12%, #03050b);
+  }
+  .shade::after {
+    background: linear-gradient(transparent 46%, #03050b 61%);
+  }
+  .controls.inspecting {
+    top: 1.5dvh;
+  }
+  .facts h2 {
+    font-size: min(8vw, 4.5dvh);
+    margin-bottom: 4px;
+  }
+  .facts div {
+    display: inline;
+  }
+  .facts div::before {
+    content: ' · ';
+  }
   .facts {
-    top: 14vh;
-    bottom: auto;
+    font-size: 0.8rem;
+  }
+  .choices {
+    margin: 1.5dvh 0;
+  }
+  .choices button {
+    font-size: 0.88rem;
+    padding-top: 6px;
+  }
+  .guide p {
+    font-size: 0.94rem;
+    line-height: 1.45;
+    min-height: 0;
+  }
+  .instruments {
+    display: flex;
+    gap: 6vw;
   }
   .dial {
-    width: min(84vw, 400px);
-    bottom: 4vh;
+    flex: 1;
+    min-width: 0;
+    font-size: 0.8rem;
+  }
+  .dial output {
+    display: block;
+    float: none;
   }
   .rotate {
-    right: 50%;
-    translate: 50%;
-    bottom: calc(4vh + 90px);
+    bottom: 46%;
+    font-size: 0.76rem;
   }
 }
-@media (max-height: 560px) and (orientation: landscape) {
-  .facts {
-    top: auto;
-    bottom: 5vh;
-    width: 23vw;
-    font-size: 0.78rem;
-  }
-  .dial {
-    width: 40vw;
+@media (max-height: 620px) and (aspect-ratio >= 1.15) {
+  .guide {
+    top: max(72px, 14dvh);
     bottom: 0;
   }
-  .rotate {
-    display: none;
+  .guide p {
+    min-height: 0;
+  }
+  .choices {
+    margin: 12px 0;
+    gap: 6px;
   }
 }
 .restart {
