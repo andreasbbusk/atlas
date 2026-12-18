@@ -15,6 +15,14 @@ import { flight, moonAt, shots } from './journey'
 
 animate.addEffect(vgpuEffect)
 
+function surfaceFile(id: number) {
+  return (id === 3 ? 'earth_daymap' : bodies[id]!.name.toLowerCase()) + '.jpg'
+}
+const detailFiles: Record<number, string> = {
+  2: 'venus_clouds.jpg',
+  4: 'mars_elevation.png',
+}
+
 export async function createScene(
   canvas: HTMLCanvasElement,
   fail: (error: unknown) => void,
@@ -71,17 +79,28 @@ export async function createScene(
           bodies: [3, 3],
           aspect: 1,
           travel: 0,
+          elapsed: 0,
+          cooling: 0,
+          reveal: 0,
+          look: [0, 0, 0, 0],
+          inspection: [0, 0],
           spin: 0,
-          tilt: 0.14,
+          tilt: 0,
           focus: 0,
+          angle: 0,
         },
       },
     })
-    const maps = new Map<number, Texture>()
-    const loading = new Set<number>()
-    let wanted = new Set<number>()
-    let spin = -0.235
-    let tilt = 0.14
+    const maps = new Map<string, Texture>()
+    const loading = new Set<string>()
+    let wanted = new Set<string>()
+    let elapsed = 0
+    let spin = 0
+    let tilt = 0
+    let lastPosition = 0
+    let lastReveal = 0
+    let focused = false
+    let inspection: [number, number] = [0, 0]
     let animation: ReturnType<typeof animate> | undefined
     let previous = -1
     return {
@@ -89,6 +108,8 @@ export async function createScene(
         return animation?.state === 'running'
       },
       focus(value: boolean, reduced: boolean) {
+        focused = value
+        if (value) inspection = [0, 0]
         animation?.stop()
         if (reduced) planet.set({ params: { focus: +value } })
         else
@@ -98,61 +119,101 @@ export async function createScene(
             { duration: 0.65, ease: [0.77, 0, 0.175, 1] },
           )
       },
-      render(position: number, delta: number, dx = 0, dy = 0) {
-        const [a, b] = flight(position)
+      render(
+        position: number,
+        cooling: number,
+        reveal: number,
+        delta: number,
+        angle: number,
+        dx = 0,
+        dy = 0,
+      ) {
+        const aspect = canvas.clientWidth / canvas.clientHeight
+        const [a, b] = flight(position, cooling, aspect)
         const first = a!
         const second = b ?? first
         const pair = Math.floor(position)
         if (pair !== previous) {
           previous = pair
           // Keep the next approach and the return trip ready without retaining every 4K map.
-          wanted = new Set([first.body, second.body])
-          for (const shot of [shots[pair - 1], shots[pair + 2]])
-            if (shot) wanted.add(shot.body)
-          for (const [id, map] of maps) {
-            if (!wanted.has(id)) {
+          wanted = new Set()
+          for (const shot of [
+            shots[pair - 1],
+            first,
+            second,
+            shots[pair + 2],
+          ]) {
+            if (!shot) continue
+            wanted.add(surfaceFile(shot.body))
+            const detail = detailFiles[shot.body]
+            if (detail) wanted.add(detail)
+          }
+          for (const [file, map] of maps) {
+            if (!wanted.has(file)) {
               map.destroy()
-              maps.delete(id)
+              maps.delete(file)
             }
           }
-          for (const id of wanted) {
-            if (maps.has(id) || loading.has(id)) continue
-            loading.add(id)
-            const file =
-              id === 3 ? 'earth_daymap' : bodies[id]!.name.toLowerCase()
-            load(file + '.jpg')
+          for (const file of wanted) {
+            if (maps.has(file) || loading.has(file)) continue
+            loading.add(file)
+            load(file)
               .then((map) => {
-                loading.delete(id)
+                loading.delete(file)
                 if (!map) return
-                if (wanted.has(id)) maps.set(id, map)
+                if (wanted.has(file)) maps.set(file, map)
                 else map.destroy()
               })
               .catch((error) => {
-                loading.delete(id)
-                if (wanted.has(id)) fail(error)
+                loading.delete(file)
+                if (wanted.has(file)) fail(error)
               })
           }
         }
-        const globe = maps.get(first.body)
-        const neighbor = second.radius === 0 ? globe : maps.get(second.body)
-        if (!globe || !neighbor) return false
-        spin += delta * 0.003 + dx
-        tilt = Math.max(-1.4, Math.min(1.4, tilt + dy))
-        const aspect = canvas.clientWidth / canvas.clientHeight
+        const globe = maps.get(surfaceFile(first.body))
+        const neighbor =
+          second.radius === 0 ? globe : maps.get(surfaceFile(second.body))
+        const layer = detailFiles[first.body] ?? detailFiles[second.body]
+        const detail = layer ? maps.get(layer) : globe
+        if (!globe || !neighbor || !detail) return false
+        elapsed += delta
+        // Release a manual rotation during the flight, before the next scene.
+        const travel =
+          Math.abs(position - lastPosition) + Math.abs(reveal - lastReveal)
+        const retain = Math.max(0, 1 - 12 * travel)
+        lastReveal = reveal
+        lastPosition = position
+        spin *= retain
+        tilt *= retain
+        if (travel) inspection = [0, 0]
+        if (focused) {
+          inspection[0] -= dx
+          inspection[1] = Math.max(-1.4, Math.min(1.4, inspection[1] + dy))
+        } else {
+          spin += dx
+          tilt = Math.max(-1.4, Math.min(1.4, tilt + dy))
+        }
         // Keep the opening horizon at the same height as the viewport narrows.
         const scale = 1 - Math.min(1, position) * Math.max(0, 1 - aspect / 1.55)
         const mark = (s: typeof first) => [s.x, s.y, s.radius * scale, s.phase]
         planet.set({
           globe,
           neighbor,
+          detail,
           params: {
             aspect,
-            spin,
+            angle: angle * Math.PI / 180,
+            elapsed,
+            cooling,
+            reveal,
+            look: [...first.look, ...second.look],
+            inspection,
+            spin: spin + 0.017 * Math.sin(elapsed * 0.17),
             tilt,
             travel: position,
             bodies: [first.body, second.body],
             first: mark(first),
-            moon: moonAt(position),
+            moon: moonAt(position, aspect),
             second: b ? mark(b) : [0, 0, 0, 0],
           },
         })
