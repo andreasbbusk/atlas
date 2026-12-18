@@ -1,20 +1,19 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import Lenis from 'lenis'
-import 'lenis/dist/lenis.css'
 import Scene from './components/Scene.vue'
-import { bodies } from './core/bodies'
+import { useTour } from './composables/useTour'
+import { bodies, id as bodyId } from './core/bodies'
 import {
   STEP as step,
   end,
   passages,
+  readingFade,
   shots,
-  slug,
-  smooth,
   storyAt,
   subject,
 } from './core/journey'
 
+const sun = bodyId('Sun')
 const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
 const paused = ref(reduced)
 const exploring = ref<number>()
@@ -22,10 +21,10 @@ const focused = computed(() => exploring.value !== undefined)
 const angle = ref(-60)
 const zoom = ref(1)
 const dialName = computed(() =>
-  exploring.value === 0 ? 'Solar eclipse' : 'Sunlight',
+  exploring.value === sun ? 'Solar eclipse' : 'Sunlight',
 )
 const reading = computed(() => {
-  if (exploring.value !== 0) return lit.value + '% illuminated'
+  if (exploring.value !== sun) return lit.value + '% illuminated'
   if (Math.abs(angle.value) >= 175) return 'Clear'
   if (angle.value === 0) return 'Totality'
   return angle.value < 0 ? 'Ingress' : 'Egress'
@@ -35,7 +34,9 @@ const lit = computed(() =>
 )
 const live = ref(false)
 
-const position = ref(0)
+const { position, select, stop, start } = useTour(reduced, () => {
+  if (focused.value) leave()
+})
 const chapter = computed(() => Math.round(position.value))
 const passage = computed(() => passages[chapter.value]!)
 const shot = computed(() => shots[passage.value.chapter]!)
@@ -48,28 +49,11 @@ const view = computed(() =>
   storyAt(reduced || focused.value ? chapter.value : position.value),
 )
 const distance = computed(() => 1 + view.value.cooling * 0.2)
-const offset = computed(() => Math.abs(position.value - chapter.value))
-const sameShot = computed(
-  () =>
-    passages[chapter.value + Math.sign(position.value - chapter.value)]
-      ?.chapter === passage.value.chapter,
+const fades = computed(() => readingFade(position.value))
+const fade = computed(() =>
+  reduced || focused.value ? 1 : fades.value.panel,
 )
-const fade = computed(() => {
-  if (reduced || focused.value || sameShot.value) return 1
-  // Clear the reading column before a close-up crosses the frame.
-  const camera = view.value.camera
-  const pan = [2, 6, 8, 10].includes(Math.floor(camera))
-  const handoff = camera < 2 || (camera > 7 && camera < 8)
-  const clearAt = pan ? 0.235 : handoff ? 0.38 : 0.5
-  return Math.max(
-    0,
-    Math.min(1, (clearAt - offset.value) / (pan ? 0.13 : 0.18)),
-  )
-})
-const textFade = computed(() =>
-  reduced || !sameShot.value ? 1 : Math.min(1, (0.5 - offset.value) / 0.16),
-)
-let lenis: Lenis
+const textFade = computed(() => (reduced ? 1 : fades.value.text))
 watch(
   shot,
   (s) => {
@@ -78,27 +62,16 @@ watch(
   { immediate: true },
 )
 
-function update(scroll: number) {
-  position.value = Math.min(end, Math.max(0, scroll / step))
-}
-function select(i: number, immediate = false) {
-  const target = Math.max(0, Math.min(end, i))
-  lenis.scrollTo(target * step, {
-    immediate: reduced || immediate,
-    duration: 1.05,
-    easing: smooth,
-  })
-}
 function explore(id = featured.value) {
   if (focused.value) return
-  lenis.stop()
-  angle.value = id === 0 ? -135 : -60
+  stop()
+  angle.value = id === sun ? -135 : -60
   zoom.value = 1
   exploring.value = id
 }
 function leave() {
   exploring.value = undefined
-  lenis.start()
+  start()
 }
 function toggleFocus() {
   if (focused.value) leave()
@@ -109,16 +82,6 @@ const camera = computed(() => {
     return view.value.camera
   return shots.findIndex((s) => subject(s) === exploring.value)
 })
-function fromHash() {
-  if (focused.value) leave()
-  const i = passages.findIndex(
-    ({ chapter }) => '#' + slug(chapter) === location.hash,
-  )
-  if (i >= 0)
-    history.replaceState(history.state, '', location.pathname + location.search)
-  select(Math.max(0, i), true)
-  update(window.scrollY)
-}
 function keys(e: KeyboardEvent) {
   if (e.altKey || e.ctrlKey || e.metaKey) return
   if (e.key.toLowerCase() === 'f' && !e.repeat) toggleFocus()
@@ -138,35 +101,8 @@ function keys(e: KeyboardEvent) {
     select(i, true)
   }
 }
-onMounted(() => {
-  lenis = new Lenis({
-    autoRaf: true,
-    virtualScroll({ event, deltaY }) {
-      if (!(event instanceof WheelEvent) || event.ctrlKey || !deltaY)
-        return true
-      if (event.cancelable) event.preventDefault()
-      // Limit queued travel, discarding momentum as soon as direction changes.
-      const pending = lenis.targetScroll - lenis.scroll
-      const direction = Math.sign(deltaY)
-      const ahead = Math.max(0, pending * direction)
-      const travel = Math.min(step * 0.36, ahead + Math.abs(deltaY))
-      lenis.scrollTo(lenis.scroll + direction * travel, {
-        programmatic: false,
-        lerp: 0.095,
-      })
-      return false
-    },
-  })
-  lenis.on('scroll', ({ scroll }: Lenis) => update(scroll))
-  fromHash()
-  window.addEventListener('keydown', keys)
-  window.addEventListener('hashchange', fromHash)
-})
-onUnmounted(() => {
-  lenis.destroy()
-  window.removeEventListener('keydown', keys)
-  window.removeEventListener('hashchange', fromHash)
-})
+onMounted(() => window.addEventListener('keydown', keys))
+onUnmounted(() => window.removeEventListener('keydown', keys))
 </script>
 <template>
   <main

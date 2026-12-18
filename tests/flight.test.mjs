@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { extent as reach } from '../src/core/bodies.ts'
 import {
   end,
   flight,
@@ -17,7 +18,7 @@ test('planet discs, moons and rings stay clear throughout each flight', () => {
       const moon = moonAt(position, aspect)
       if (moon.radius) projected.push(moon)
       const scale = viewScale(position, aspect)
-      const extent = (b) => b.radius * scale * (b.body === 6 ? 2.33 : 1)
+      const extent = (b) => b.radius * scale * reach(b.body)
       for (const [i, a] of projected.entries()) {
         for (const b of projected.slice(i + 1)) {
           if (!a.radius || !b.radius) continue
