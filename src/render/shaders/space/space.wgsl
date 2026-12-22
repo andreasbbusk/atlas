@@ -1,7 +1,7 @@
 import { dither, through } from "../lib/camera.wgsl"
 import { noise, fbm } from "../lib/noise.wgsl"
 import { atmosphere } from "./atmosphere.wgsl"
-import { aurora } from "./aurora.wgsl"
+import { atlantic } from "./earth.wgsl"
 import { moon } from "./moon.wgsl"
 import { Params } from "./params.wgsl"
 import { ringBand } from "./rings.wgsl"
@@ -19,7 +19,7 @@ import { Frame, PI, frame, sphere, sunward } from "./sphere.wgsl"
 @group(0) @binding(5) var rings: texture_2d<f32>;
 @group(0) @binding(6) var region: texture_2d<f32>; // Mars around Jezero crater, 24 degrees across. Beside the Earth, the heights of the Moon
 @group(0) @binding(7) var sky: texture_2d<f32>;
-@group(0) @binding(8) var nearby: texture_2d<f32>; // and 4 degrees across
+@group(0) @binding(8) var nearby: texture_2d<f32>; // and 4 degrees across. Beside the Earth, a photograph of the Atlantic
 @group(0) @binding(9) var smooth_sampler: sampler;
 
 // Fast spin flattens the big planets. The scene is stretched until such a world is a sphere again.
@@ -119,16 +119,27 @@ fn shade(id: i32, n: vec3f, f: Frame, lon: f32, d: vec3f, t: f32, height: f32) -
     let wave = normalize(n+(east*swell.x+up*swell.y)*.07*close);
     let land = albedo;
     let bright = dot(land,vec3f(.3,.5,.2));
-    albedo = mix(mix(vec3f(bright),land,.86)*vec3f(1.22,1.14,1.02),vec3f(.004,.021,.058)+land*.22,ocean*.86);
+    albedo = mix(mix(vec3f(bright),land,.86)*vec3f(1.22,1.14,1.02),vec3f(.004,.015,.038)+land*.10,ocean*.86);
     gloss = ocean*(1.-cloud)*(pow(max(dot(wave,normalize(sun-d)),0.),110.)*.045+pow(max(dot(n,normalize(sun-d)),0.),20.)*.022);
     cloud = min(1.,smoothstep(.06,.95,cloud)*1.05);
     albedo = mix(albedo*(1.-.55*shadow*(1.-cloud)),vec3f(.86,.89,.93),cloud);
+    // Where the story starts and ends, one day of it as a satellite saw it.
+    let toSun = vec2f(dot(sun,east)/max(.2,sqrt(1.-local.y*local.y)),-dot(sun,up))/max(raw,.25);
+    let day = atlantic(nearby,smooth_sampler,st,toSun,footprint);
+    albedo = mix(albedo,day.ground,day.shown);
+    cloud = mix(cloud,day.cloud,day.shown);
     gloss *= 1.-cloud;
     let dark = 1.-smoothstep(-.14,.05,raw);
     var night = textureSampleLevel(cities,smooth_sampler,st,max(0.,lod-1.)).rgb;
+    // The photograph shows moonlit ice in blue. Only what is warmer than that is a lamp.
+    night *= smoothstep(-.03,.03,night.r-night.b);
     night = pow(night,vec3f(1.7))*vec3f(2.7,1.95,1.25);
     let sparkle = .55+.9*noise(local*900.);
-    emission += night*mix(1.,sparkle,close)*dark*(1.-cloud*.72);
+    // Lamps are a million times fainter than daylight. They show only while the Sun is out of sight, as in
+    // every photograph.
+    let eyes = normalize(params.camera.eye.xyz);
+    let hidden = 1.-smoothstep(-.80,-.66,dot(eyes,sun));
+    emission += night*mix(1.,sparkle,close)*dark*(1.-cloud*.72)*hidden;
   }
   if (id == 6) {
     let mu = dot(sun,f.north);
@@ -137,11 +148,12 @@ fn shade(id: i32, n: vec3f, f: Frame, lon: f32, d: vec3f, t: f32, height: f32) -
     // Sunlight scattered by the rings fills in the night side.
     emission += albedo*vec3f(1.,.86,.62)*.016*smoothstep(-.9,.4,dot(n,f.north)*sign(mu)+.3);
   }
-  // Ground keeps a trace of starlight. Limbs of deep atmospheres darken.
+  // Ground keeps a trace of starlight, and Earth's sky still glows past sunset. Limbs of deep atmospheres darken.
   let deep = id == 2 || id > 4;
   let limb = select(1.,.62+.38*pow(view,.4),deep);
   let gain = select(1.05,1.2,id == 3);
-  return (albedo*diffuse*gain+vec3f(1.,.94,.82)*gloss*4.*smoothstep(0.,.1,raw))*limb+albedo*vec3f(.0016,.0022,.0042)+emission;
+  let dusk = select(vec3f(.0016,.0022,.0042),vec3f(.009,.019,.034)+vec3f(.010,.026,.060)*pow(smoothstep(-.34,.06,raw),3.),id == 3);
+  return (albedo*diffuse*gain+vec3f(1.,.94,.82)*gloss*4.*smoothstep(0.,.1,raw))*limb+albedo*dusk+emission;
 }
 
 @fragment fn fs_main(@location(0) uv: vec2f, @builtin(position) pixel: vec4f) -> @location(0) vec4f {
@@ -170,9 +182,10 @@ fn shade(id: i32, n: vec3f, f: Frame, lon: f32, d: vec3f, t: f32, height: f32) -
       color = moon(detail,region,smooth_sampler,params.moon,params.camera.eye.w,normalize(o+d*near-params.moon.xyz),d,near);
     }
   }
-  let shell = atmosphere(o,d,near,id,jitter,14);
+  var shell = atmosphere(o,d,near,id,jitter,14);
+  // The air is drawn ten times too deep so that its edge shows. Looking down through it, take that back.
+  if (id == 3 && here && near == ball.x) { shell.light *= mix(1.,.34,smoothstep(.12,.6,-dot(normalize(o+d*near),d))); }
   color = color*shell.through+shell.light;
-  if (id == 3) { color += aurora(o,d,f,near,jitter,params.elapsed); }
 
   // Rings. In transmitted light, thin bands glow and dense ones go dark.
   if (id == 6) {
@@ -189,7 +202,7 @@ fn shade(id: i32, n: vec3f, f: Frame, lon: f32, d: vec3f, t: f32, height: f32) -
       let depth = -log(1.-band.a);
       let forward = pow(max(dot(d,sun),0.),6.);
       let reflect = (1.-exp(-2.6*depth))*(.55+.5*mu)*1.3;
-      let filtered = 1.5*depth*exp(-1.9*depth)*(.35+3.*forward);
+      let filtered = 2.*depth*exp(-1.9*depth)*(.35+3.*forward);
       let b = dot(p,sun);
       let shade = select(smoothstep(.975,1.02,length(p-b*sun)),1.,b>0.);
       var glow = mix(vec3f(dot(band.rgb,vec3f(.33))),band.rgb,.6)*select(vec3f(1.12,1.,.82),vec3f(1.18,.98,.70),behind)*select(reflect,filtered,behind)*(shade+.012);

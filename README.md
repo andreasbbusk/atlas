@@ -91,6 +91,7 @@ The rock is “Cheyava Falls”, found in July 2024 in Neretva Vallis. Its [spot
 
 ## Other sources
 
+- The Atlantic in the first and last picture, `earth_near.webp`, is one day seen by the NOAA-20 satellite, 25 November 2023, from [NASA’s Global Imagery Browse Services](https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api). It covers 70° W to 10° E and 15° S to 40° N, at 64 pixels to a degree.
 - Planet and ring maps by [Solar System Scope](https://www.solarsystemscope.com/textures/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Some were resized and recompressed.
 - Heights on Mars from orbit: [MGS MOLA topography](https://pds-geosciences.wustl.edu/missions/mgs/megdr.html) from NASA's Planetary Data System. `megt90n000eb.img` was averaged in 2×2 blocks, shifted by 180° to line up with the colour map, and encoded from −6 to +6 km in an 8-bit PNG.
 - Figures from the [NASA planetary fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/) and [NASA Science](https://science.nasa.gov/solar-system/).

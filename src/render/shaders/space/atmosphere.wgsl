@@ -6,7 +6,7 @@ fn air(id: i32) -> Air {
   if (id == 3) { return Air(vec3f(3.8,9.,22.),1.1,.0088,1.06); }
   if (id == 2) { return Air(vec3f(8.,8.4,8.2),7.,.0045,1.028); }
   if (id == 4) { return Air(vec3f(2.6,2.6,2.9),.9,.0050,1.03); }
-  if (id == 5 || id == 6) { return Air(vec3f(5.,5.2,4.6),2.,.0055,1.03); }
+  if (id == 5 || id == 6) { return Air(vec3f(2.6,4.4,7.6),1.6,.0075,1.04); }
   if (id > 6) { return Air(vec3f(1.8,4.6,8.),1.2,.0065,1.035); }
   return Air(vec3f(0),0.,.01,0.);
 }
