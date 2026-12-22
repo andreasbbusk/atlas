@@ -1,6 +1,6 @@
 import { type Vec, cross, dot, mix, unit } from './math.ts'
 import { type WorldName, sunFrom } from './orbits.ts'
-import { type Place, sites, marsPole } from './sites.ts'
+import { type Place, sites, marsPole, saturnPole } from './sites.ts'
 
 const jezeroLon = 0.5 + 77.4508 / 360
 const lonOf = (axis: Vec, at: Vec) => {
@@ -22,7 +22,7 @@ export const worlds: Record<WorldName, World> = {
   Earth: world('Earth', [0.1736, 0.9175, -0.358], 0.62, { spin: 0.0006 }),
   Mars: world('Mars', marsAxis, jezeroLon - lonOf(marsAxis, sites.mars.y), { ground: 'mars' }),
   Jupiter: world('Jupiter', [0.05, 1, 0.02], 0.1, { spin: 0.0016 }),
-  Saturn: world('Saturn', [0.399, 0.893, 0.207], 0.741, { spin: 0.0016 }),
+  Saturn: world('Saturn', saturnPole, 0.741, { spin: 0.0016, ground: 'rings' }),
   Uranus: world('Uranus', [0.98, -0.13, 0.15], 0, { spin: 0.001 }),
   Neptune: world('Neptune', [0.424, 0.88, 0.212], 0, { spin: 0.001 }),
 }

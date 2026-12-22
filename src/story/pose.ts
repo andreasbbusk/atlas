@@ -45,7 +45,7 @@ export const among = (name: WorldName, eye: Vec, look: Vec, fov: number, shift: 
 export const facing = (place: Place, spot: Vec, az: number, el: number, away: number, rise = 0, fov = 46): Pose => {
   const s = sites[place]
   const out = ([a, b, c]: Vec) => mix(mix(s.x, s.y, a, b), s.z, 1, c)
-  const here = ([a, b, c]: Vec) => mix(out([a, b - s.base, c]), s.y, 1 / s.scale, 1)
+  const here = ([a, b, c]: Vec) => mix(out([a, b - s.base, c]), s.at, 1 / s.scale, 1)
   // At the centre of the picture `up` is the patch's own up, so its horizon is level.
   return pose(
     worldOf[place],
