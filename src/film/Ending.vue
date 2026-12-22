@@ -38,9 +38,8 @@ function lean(event: PointerEvent) {
         <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>
         (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), scans of sand and rock by
         <a href="https://polyhaven.com/">Poly Haven</a>. Imagined: the ground, clouds and lightning of Venus, the finest
-        detail on Mars, the rover’s exact path and the dust devil, the size of the spots on the rock (the real ones are
-        millimetres across), and how far the zone moves outward: in a billion years the Sun grows about 10% brighter,
-        and the real step is smaller.
+        detail on Mars, the rover’s exact path, the sky over its lake, the shapes of the ice in Saturn’s rings, and the
+        size of the spots on the rock (the real ones are millimetres across).
       </p>
     </details>
   </section>

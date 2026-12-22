@@ -4,37 +4,18 @@ import { AIM, aimAt, onRock } from '../story/laser.ts'
 import { type Vec, clamp, mix, ramp } from '../story/math.ts'
 import { curious, roverAt } from '../story/scene.ts'
 import { onGround } from '../story/sites.ts'
-import { waterAt } from '../story/water.ts'
-import { zonesShown } from './labels.ts'
 import { type Eye, type Spot, seen, through } from './screen.ts'
 
-const TOLD = ['Water boils away', 'Water stays liquid', 'Water freezes']
-export type Tip = Spot & { opacity: number; text: string }
-
-// The scene answers the pointer without being asked: the orbits tell what water would do there, the
-// rover looks up, and the laser aims where it points.
+// The scene answers the pointer without being asked: the rover looks up, and the laser aims where it
+// points.
 export function createAnswers() {
   let hand = { x: 0, y: 0, at: -99 }
-  const tip = shallowRef<Tip>()
   const target = shallowRef<Spot>()
-  let touch: [number, number, number] = [1, 0, 1]
   let glance = 0
   let aim = AIM
   // Where the camera stands while the laser is being aimed.
   let eye: Eye | undefined
 
-  // Over the orbits: how far from the Sun the pointer is.
-  function touchOrbits(camera: Camera, shown: number, age: number, slow: (rate: number) => number) {
-    const way = through(hand, camera)
-    const far = -camera.among[1] / way[1]
-    const r = far > 0 ? Math.hypot(camera.among[0] + way[0] * far, camera.among[2] + way[2] * far) : 99
-    const over = r > 0.12 && r < 2.9 ? shown : 0
-    if (over && touch[1] < 0.02) touch[0] = r
-    const at = touch[0] + (Math.min(r, 3) - touch[0]) * (over ? slow(14) : 0)
-    touch = [at, touch[1] + (over - touch[1]) * slow(7), waterAt(at, age)]
-    tip.value =
-      touch[1] > 0.02 ? { x: hand.x, y: hand.y, opacity: touch[1], text: TOLD[Math.round(touch[2])]! } : undefined
-  }
   // The rover looks straight at the viewer when the pointer is on it, and past them as it moves away.
   function turnHead(camera: Camera, time: number, much: number, delta: number, slow: (rate: number) => number) {
     const eye = { ...camera, ...onGround(camera, 'mars') }
@@ -59,24 +40,17 @@ export function createAnswers() {
     target.value = seen(onRock(aim), eye)
   }
   return {
-    tip,
     target,
-    given: () => ({ touch, glance, aim }),
+    given: () => ({ glance, aim }),
     point: (x: number, y: number, elapsed: number) => void (hand = { x, y, at: Math.max(elapsed, 0.001) }),
     // A tap aims at once.
     tap: () => void (aim = eye ? aimAt(eye, through(hand, eye)) : aim),
     // A finger that lifts leaves its answer up for a moment.
     lift: (elapsed: number) => void (hand.at = Math.min(hand.at, elapsed - 2.6)),
-    step(
-      delta: number,
-      elapsed: number,
-      moment: { camera: Camera; time: number; zone: number; age: number },
-      aiming: boolean,
-    ) {
-      const { camera, time, zone, age } = moment
+    step(delta: number, elapsed: number, moment: { camera: Camera; time: number }, aiming: boolean) {
+      const { camera, time } = moment
       const slow = (rate: number) => 1 - Math.exp(-delta * rate)
       const fresh = ramp((4 - (elapsed - hand.at)) / 0.8)
-      touchOrbits(camera, zonesShown(camera, zone) * fresh, age, slow)
       const driving = curious(time)
       if (driving || glance) turnHead(camera, time, driving * fresh, delta, slow)
       if (aiming) aimLaser(camera, slow)

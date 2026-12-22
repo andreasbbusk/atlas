@@ -13,12 +13,12 @@ const along = (t: number) =>
   (1 -
     curve(
       [
-        [63, 0],
-        [67, 0.05],
-        [72, 0.3],
-        [80, 0.76],
-        [85, 0.97],
-        [88, 1],
+        [42.93, 0],
+        [45.71, 0.05],
+        [49.5, 0.3],
+        [54.81, 0.76],
+        [58.06, 0.97],
+        [60, 1],
       ],
       t,
     ))
@@ -68,13 +68,12 @@ export function roverOn(t: number) {
     // It looks about on the way, then at the rock.
     look: curve(
       [
-        [68, 0],
-        [71, 0.5],
-        [74, 0.5],
-        [78, -0.35],
-        [81, -0.35],
-        [85, 0.29],
-        [90, 0.29],
+        [46.47, 0],
+        [48.74, 0.5],
+        [50.86, 0.5],
+        [53.5, -0.35],
+        [55.44, -0.35],
+        [58.06, 0.29],
       ],
       t,
     ),
@@ -89,34 +88,18 @@ export function roverOn(t: number) {
     ).map(([from, to]) =>
       curve(
         [
-          [101.4, from],
-          [105.6, to],
-          [113, to],
-          [117, from],
+          [73.1, from],
+          [77.1, to],
+          [83.9, to],
+          [86.8, from],
         ],
         t,
       ),
     ) as Vec,
     dust: Math.min(1, speedAt(t) / 0.6),
     laser: laserAt(t),
-    devil: Math.min(
-      curve(
-        [
-          [70, 0],
-          [74, 1],
-        ],
-        t,
-      ),
-      curve(
-        [
-          [86, 1],
-          [90, 0],
-        ],
-        t,
-      ),
-    ),
   }
 }
 
 // While the rover drives, it may look at the viewer. Then it has a rock to look at.
-export const curiousOn = (t: number) => ease((t - 69) / 1.5) * ease((85 - t) / 2)
+export const curiousOn = (t: number) => ease((t - 47.23) / 1.5) * ease((58.06 - t) / 2)

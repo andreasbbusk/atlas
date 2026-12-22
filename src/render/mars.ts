@@ -3,6 +3,7 @@ import { AIM } from '../story/laser.ts'
 import { type Vec, unit } from '../story/math.ts'
 import { ROUTE } from '../story/rover.ts'
 import { lakeAt, roverAt } from '../story/scene.ts'
+import { effectAt } from '../story/timeline.ts'
 import { MARS_SUN } from '../story/sites.ts'
 import { BLIND, NONE } from './frame.ts'
 import { type Ground, type Kit, once, pick } from './ground.ts'
@@ -54,10 +55,10 @@ export function createMars(kit: Kit): Ground {
         elapsed: 0,
         cover: 1,
         water: 0,
+        air: 0,
         rover: [0, 0, 0, 1],
         route: NONE,
         field: FIELD,
-        devil: NONE,
         act: 0,
       },
     },
@@ -77,7 +78,7 @@ export function createMars(kit: Kit): Ground {
     flash: () => 0,
     set({ time, elapsed, glance = 0, aim = AIM }, camera, cover) {
       const maps = pick(FILES, get)!
-      const { at, top, ahead, look, gone, arm, laser, devil, dust } = roverAt(time)
+      const { at, top, ahead, look, gone, arm, laser, dust } = roverAt(time)
       const place = [...at, REACH]
       crater.unpack(maps.crater)
       delta.unpack(maps.delta)
@@ -111,10 +112,10 @@ export function createMars(kit: Kit): Ground {
           elapsed,
           cover,
           water: lakeAt(time),
+          air: effectAt('lake', time),
           rover: place,
           route: [...ROUTE.to, ...ROUTE.way],
           field: FIELD,
-          devil: [0.86, 0, 0.98, devil],
           act: dust,
         },
       })

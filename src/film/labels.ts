@@ -9,7 +9,7 @@ import { type Spot, place, project, seen } from './screen.ts'
 export type Label = Spot & { name: string; opacity: number }
 
 // Earth's name while it is pointed out from Saturn.
-const foundAt = (time: number) => ramp((time - pointed - 1) / 0.6) * ramp((pointed + 14 - time) / 1)
+const foundAt = (time: number) => ramp((time - pointed - 1) / 0.6) * ramp((pointed + 11 - time) / 1)
 
 // Where the points crowd together, Earth keeps its name and the others give way.
 function spread(all: Label[]) {
@@ -24,11 +24,9 @@ function spread(all: Label[]) {
 export function nameWorlds(camera: Camera, chart: number, time: number): Label[] {
   const found = foundAt(time)
   if (!chart && !found) return []
-  // From far out the inner worlds crowd the Sun. Saturn's trip needs only its own name and ours.
-  const told = Math.hypot(...camera.among) > 12 ? ['Saturn'] : ['Venus', 'Mars']
   return spread(
     names.flatMap((name) => {
-      const opacity = name === 'Earth' ? Math.max(chart, found) : told.includes(name) ? chart : 0
+      const opacity = name === 'Earth' ? Math.max(chart, found) : name === 'Venus' || name === 'Mars' ? chart : 0
       const at = opacity ? place(name, camera) : undefined
       // Above the ring drawn around Earth, clear of Saturn.
       return at ? [{ name, opacity, x: at.x, y: at.y - 50 * found * (1 - chart) }] : []
@@ -37,19 +35,18 @@ export function nameWorlds(camera: Camera, chart: number, time: number): Label[]
 }
 
 // The zones are told apart by name only from the viewpoint above them.
-export function zonesShown({ among }: Camera, zone: number) {
+function zonesShown({ among }: Camera, zone: number) {
   const away = Math.hypot(...among)
   return zone * ramp((away - 2.6) / 0.8) * ramp((7 - away) / 1)
 }
 // What the colours mean, for those who have never seen it before.
-export function nameZones(camera: Camera, zone: number, age: number): Label[] {
+export function nameZones(camera: Camera, zone: number): Label[] {
   const opacity = zonesShown(camera, zone)
   if (!opacity) return []
   const { among } = camera
   // On the far side of the Sun, where no world stands in the way.
   const flat = Math.hypot(among[0], among[2])
   const behind = (r: number): Vec => [(-among[0] / flat) * r - among[0], -among[1], (-among[2] / flat) * r - among[2]]
-  const wider = 1 + 0.3 * age
   return (
     [
       ['Sun', 0, 20],
@@ -58,7 +55,7 @@ export function nameZones(camera: Camera, zone: number, age: number): Label[] {
       ['Too cold', 2.3, 0],
     ] as const
   ).flatMap(([name, r, lower]) => {
-    const at = project(behind(r * wider), camera)
+    const at = project(behind(r), camera)
     return at ? [{ name, opacity, x: at.x, y: at.y + lower }] : []
   })
 }
@@ -80,11 +77,4 @@ export function nameMap(camera: Camera, chart: number): Label[] {
       return [{ ...at, name, opacity: chart * inside }]
     }),
   )
-}
-// Names in the way of what the pointer is told give way to it.
-export function giveWay(labels: Label[], to?: Spot & { opacity: number }) {
-  if (to)
-    for (const l of labels)
-      l.opacity *= 1 - to.opacity * ramp((95 - Math.hypot(l.x - to.x, (l.y - to.y + 24) * 2.4)) / 25)
-  return labels
 }

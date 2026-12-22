@@ -1,4 +1,5 @@
 import { type Vec, clamp, cross, dot, mix, polar, rad, unit } from './math.ts'
+import { orbits } from './orbits.ts'
 import { type Pose, from, pose } from './pose.ts'
 import type { Move } from './moves.ts'
 
@@ -36,17 +37,25 @@ function swing(a: Vec, b: Vec, u: number): Vec {
   return polar(from + (((to - from + 540) % 360) - 180) * u, low + (high - low) * u)
 }
 
+// How much of the way between two worlds is behind, given how small a part of it each end is.
+function voyage(first: number, last: number, e: number) {
+  const [a, b] = [Math.log(first), -Math.log(last)]
+  const at = (u: number) => 1 / (1 + Math.exp(-(a + (b - a) * u)))
+  return (at(e) - at(0)) / (at(1) - at(0))
+}
 // From one view to another, about a spot that both can see. Where that spot stands on screen
 // goes straight from its old place to its new one, and the camera is turned to suit.
-// `slow` leaves the first view gradually however far away the second one is.
-export function between(a: Pose, b: Pose, spot: Vec, e: number, how: { ground?: boolean; slow?: number } = {}): Pose {
+// `left` is how far off the world is that it leaves for another one. The way away from that grows as
+// evenly as the way to the next one shrinks, so neither of them jumps.
+export function between(a: Pose, b: Pose, spot: Vec, e: number, how: { ground?: boolean; left?: number } = {}): Pose {
   if (e <= 0) return a
   if (e >= 1) return b
   const { world } = a
   const lerp = (x: number, y: number, k: number) => x + (y - x) * k
   const [offA, offB] = [mix(a.eye, spot, 1, -1), mix(b.eye, spot, 1, -1)]
   const [la, lb] = [Math.hypot(...offA), Math.hypot(...offB)]
-  const path = how.slow ? Math.expm1(how.slow * e) / Math.expm1(how.slow) : e
+  const flown = how.left ? voyage(how.left / la, lb / la, e) : 0
+  const path = how.left ? Math.log(1 - flown * (1 - lb / la)) / Math.log(lb / la) : e
   const away = Math.exp(lerp(Math.log(la), Math.log(lb), path))
   // Low over the ground it goes nearly straight in and out. The way round is flown high up.
   const high = (d: number) => d ** 0.35 / (d ** 0.35 + 1)
@@ -92,8 +101,9 @@ export function between(a: Pose, b: Pose, spot: Vec, e: number, how: { ground?: 
 export function join(a: Pose, b: Pose, e: number, m: Partial<Move>, n: Partial<Move>) {
   const ground = m.ground || n.ground
   const leader = n.ground || (m.far && !m.ground) ? b : a
-  // From Saturn to the orbits over Earth: Earth is what both of them show.
-  const slow = b.world !== a.world && !m.far && !ground ? 4.6 : 0
-  const { world, target } = slow ? b : leader
-  return between(from(world, a), from(world, b), ground ? target : [0, 0, 0], e, { ground, slow })
+  // Straight from one world to the next, the next one is what both of them show.
+  const flight = b.world !== a.world && !m.far && !ground
+  const left = flight ? (Math.hypot(...a.eye) * orbits[a.world].radius) / orbits[b.world].radius : 0
+  const { world, target } = flight ? b : leader
+  return between(from(world, a), from(world, b), ground ? target : [0, 0, 0], e, { ground, left })
 }

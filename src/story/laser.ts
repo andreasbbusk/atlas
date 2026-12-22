@@ -2,7 +2,7 @@ import { type Vec, clamp } from './math.ts'
 import { floorAt } from './floor.ts'
 
 // The first pulse, in seconds of the Mars shot.
-export const LASER = 96.45
+export const LASER = 68.25
 
 // Where the first spot lands unless the viewer aims elsewhere: along the rock and across it, in metres.
 export const AIM: [number, number] = [-0.106, -0.074]

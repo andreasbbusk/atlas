@@ -83,7 +83,7 @@ export const photo = startOf('venus') + PHOTO
 export const laser = startOf('mars') + LASER
 
 // The moment Earth is pointed out, from Saturn.
-export const pointed = startOf('saturn') + 36.6
+export const pointed = startOf('saturn') + 46
 // Where the arrow keys go: just before each act, and to each world's name.
 export const stops = [
   ...acts.map((a) => Math.max(0, a.at - 1.5)),

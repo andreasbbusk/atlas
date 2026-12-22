@@ -37,12 +37,10 @@ export async function createSpace(
         among: NONE,
         worlds: names.map(() => NONE),
         moon: NONE,
-        touch: NONE,
         id: 3,
         elapsed: 0,
         chart: 0,
         zone: 0,
-        age: 0,
       },
     },
   })
@@ -57,11 +55,7 @@ export async function createSpace(
   return {
     pass,
     ready: (name: WorldName) => !!layers(name),
-    set(
-      { world, camera, spun, elapsed, chart, zone, age, glow, touch = [0, 0, 0] }: Frame,
-      sight: Sight,
-      height: number,
-    ) {
+    set({ world, camera, spun, elapsed, chart, zone, glow }: Frame, sight: Sight, height: number) {
       const away = Math.hypot(...camera.among)
       const pixel = (2 * sight.lens[1]!) / height
       // A world close enough to have a shape needs no point of light.
@@ -79,13 +73,11 @@ export async function createSpace(
           among: [...camera.among, Math.min(1.1, away ** -0.4)],
           worlds: names.map(dot),
           moon: [...moon.at, moon.radius],
-          touch: [...touch, 0],
           // The shader counts them outwards from the Sun.
           id: names.indexOf(world.name) + 1,
           elapsed,
           chart,
           zone,
-          age,
         },
       })
     },

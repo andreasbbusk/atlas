@@ -1,5 +1,5 @@
 import type { Rig } from './camera.ts'
-import { type Vec, curve, polar, rad } from './math.ts'
+import { type Vec, curve, polar, rad, ramp } from './math.ts'
 import type { WorldName } from './orbits.ts'
 import { curiousOn, roverOn } from './rover.ts'
 import { cameraAt, effectAt, groundAt, shotAt, shots, since, startOf, starts } from './timeline.ts'
@@ -10,17 +10,16 @@ import type { World } from './worlds.ts'
 
 // Names for what is on the ground, in the units of the place, while the lake is there.
 export const signs = [
-  { name: 'River', at: [7, -1, 2] as Vec, from: startOf('mars') + 45.6, to: startOf('mars') + 55 },
-  { name: 'Lake', at: [38, -2, -12] as Vec, from: startOf('mars') + 45.6, to: startOf('mars') + 55 },
+  { name: 'River', at: [7, -1, 2] as Vec, from: startOf('mars') + 32.8, to: startOf('mars') + 38.6 },
+  { name: 'Lake', at: [38, -2, -12] as Vec, from: startOf('mars') + 32.8, to: startOf('mars') + 38.6 },
 ]
 
 // Everything the renderer needs to know about a moment of the story.
 export function frameAt(time: number, rig?: Rig) {
   const i = shotAt(time)
   const shot = shots[i]!
-  const chart = effectAt('chart', time)
-  // From Saturn the story looks for one point. Its neighbours stand back.
-  const others = shot.id === 'saturn' && chart < 0.5 ? 2 * chart : 1
+  // From Saturn the story looks for one point. Its neighbours stand back until the way home.
+  const others = shot.id === 'saturn' ? ramp((time - starts[i]! - 57) / 4) : 1
   return {
     world: shot as World,
     camera: cameraAt(time, i, rig),
@@ -28,9 +27,8 @@ export function frameAt(time: number, rig?: Rig) {
     time,
     // Tied to the story, so each landmark is in place for its line.
     spun: (shot.spin ?? 0) * (time - starts[i]!),
-    chart,
+    chart: effectAt('chart', time),
     zone: effectAt('zone', time),
-    age: effectAt('age', time),
     glow: { Venus: 0.8 * others, Earth: 0.9, Mars: 0.7 * others, Saturn: 0.7 } as Partial<Record<WorldName, number>>,
   }
 }
@@ -44,31 +42,31 @@ export function probeAt(time: number) {
   return {
     at: fallAt(t),
     // How far the parachute has drifted off since it let go.
-    loose: Math.max(0, t - 49.45),
+    loose: Math.max(0, t - 33.55),
     // Droplets of acid rushing past, and the dust it throws up when it lands.
     mist: curve(
       [
-        [42, 0],
-        [44.5, 1],
-        [54, 0.8],
-        [60, 0],
+        [27.2, 0],
+        [29.3, 1],
+        [37.5, 0.8],
+        [42.8, 0],
       ],
       t,
     ),
-    dust: t < 61.9 ? 0 : t - 61.9 + 0.001,
+    dust: t < 44.4 ? 0 : t - 44.4 + 0.001,
     flash: flashAt(t),
   }
 }
 // Lightning in the clouds: when, and which way. Each stroke flickers and dies away.
 const strokes = [
-  [41.6, -46, 90],
-  [46.2, 24, 70],
-  [53.4, 50, 90],
-  [58.2, -34, 110],
-  [66.4, 20, 150],
-  [79.6, -58, 120],
-  [86.4, -28, 100],
-  [93, 12, 130],
+  [26.9, -46, 90],
+  [30.8, 24, 70],
+  [37, 50, 90],
+  [41.2, -34, 110],
+  [48.2, 20, 150],
+  [58.3, -58, 120],
+  [62.5, -28, 100],
+  [67.4, 12, 130],
 ] as const
 function flashAt(t: number) {
   const now = strokes.findLast(([at]) => t >= at)

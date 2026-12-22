@@ -1,6 +1,6 @@
 # Atlas — The Goldilocks Paradox
 
-Atlas is an interactive film about one question: why is Earth the one that kept its oceans? It follows real missions, rendered live in the browser: Venera 13 down to the ground of Venus, Perseverance to a rock in a dry river valley on Mars, and Cassini to the shadow of Saturn, where it looked back at us. It plays at its own pace and waits at six moments for a single press: begin, cut the parachute, take a picture, bring the water back, fire the laser, and find Earth from Saturn. When it ends, a map of all eight planets opens.
+Atlas is an interactive film about one question: why is Earth the one that kept its oceans? It follows real missions, rendered live in the browser: Venera 13 down to the ground of Venus, Perseverance to a rock in a dry river valley on Mars, and Cassini to the shadow of Saturn, where it looked back at us. It shows the zone between too hot and too cold once, then flies straight from world to world. It never runs for more than about 40 seconds before it waits for one press: cut the parachute over Venus, take a picture there, bring the water back to Mars, fire the laser, fly in among the ice of Saturn’s rings, find Earth, fly home. When it ends, a map of all eight planets opens.
 
 The film is drawn with WebGPU. A browser or device without it gets a short message asking for a better one. There is no lesser version.
 
@@ -17,15 +17,15 @@ To preview the production build, run `npm run build` followed by `npm run previe
 
 ## Controls
 
-| Input                                               | Action                                                                                                                                                                             |
-| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Press anywhere, Space, Enter or a turn of the wheel | Carry out the act on screen                                                                                                                                                        |
-| Move the pointer, or drag on a touch screen         | Look around a little while the story waits. Over the orbits, see what water would do at that distance. The rover looks your way, and the picture and the laser aim where you point |
-| Arrow keys, Page Up / Down                          | Previous or next act                                                                                                                                                               |
-| Space between acts, or the pause button             | Pause. The ring shows how far the story has come                                                                                                                                   |
-| Home / End                                          | Opening or ending                                                                                                                                                                  |
-| Explore the map                                     | From the ending. Leaving the map returns there                                                                                                                                     |
-| On the map                                          | Choose a world to fly there. Drag turns, wheel or pinch zooms, Escape goes back. Venus and Mars can be landed on                                                                   |
+| Input                                               | Action                                                                                                                                                                  |
+| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Press anywhere, Space, Enter or a turn of the wheel | Carry out the act on screen                                                                                                                                             |
+| Move the pointer, or drag on a touch screen         | Look around a little while the story waits. Among the ice of the rings, look around freely. The rover looks your way, and the picture and the laser aim where you point |
+| Arrow keys, Page Up / Down                          | Previous or next act                                                                                                                                                    |
+| Space between acts, or the pause button             | Pause. The ring shows how far the story has come                                                                                                                        |
+| Home / End                                          | Opening or ending                                                                                                                                                       |
+| Explore the map                                     | From the ending. Leaving the map returns there                                                                                                                          |
+| On the map                                          | Choose a world to fly there. Drag turns, wheel or pinch zooms, Escape goes back. Venus and Mars can be landed on                                                        |
 
 ## How it is built
 
@@ -44,12 +44,12 @@ The picture is a function of one number: the film's time in seconds. Four folder
 
 **The renderer.** [renderer.ts](src/render/renderer.ts) draws a frame in this order: the world from space, the ground, the last few frames folded together into a sharp full-size picture, bloom, and the grade.
 
-- [space.ts](src/render/space.ts) draws worlds, rings, orbits and the sky. [venus.ts](src/render/venus.ts) and [mars.ts](src/render/mars.ts) draw the two places the film lands. Both have the shape of `Ground` in [ground.ts](src/render/ground.ts), and the renderer treats them alike.
+- [space.ts](src/render/space.ts) draws worlds, rings, orbits and the sky. [venus.ts](src/render/venus.ts), [mars.ts](src/render/mars.ts) and [rings.ts](src/render/rings.ts) draw the places the film goes down to: two landings, and the ice of Saturn’s rings. All have the shape of `Ground` in [ground.ts](src/render/ground.ts), and the renderer treats them alike.
 - [shaders](src/render/shaders) mirrors that: one folder per place. What several of them share is in `lib`. WGSL modules can share functions, but only the entry file may hold bindings.
 - A scene is drawn at 45 to 60% of the screen's pixels, and [history.ts](src/render/history.ts) rebuilds the rest over time. [quality.ts](src/render/quality.ts) lowers that share when frames run long.
 - Maps load for the world in view and the ones beside it, and are freed after. They upload in strips, so they never stall the picture.
 
-**The film.** [Film.vue](src/film/Film.vue) holds the frame loop and connects the parts. [player.ts](src/film/player.ts) is the clock and the acts, [gaze.ts](src/film/gaze.ts) looks around while the story waits, and [answers.ts](src/film/answers.ts) is what the pointer touches: the orbits, the rover's head and the laser.
+**The film.** [Film.vue](src/film/Film.vue) holds the frame loop and connects the parts. [player.ts](src/film/player.ts) is the clock and the acts, [gaze.ts](src/film/gaze.ts) looks around while the story waits, and [answers.ts](src/film/answers.ts) is what the pointer touches: the rover's head and the laser.
 
 To work on one moment, open `#venus`, `#mars`, `#saturn` or `#home`. In the console `story(300)` holds an exact second, and `story(300, true)` plays on from it.
 
@@ -57,7 +57,7 @@ To work on one moment, open `#venus`, `#mars`, `#saturn` or `#home`. In the cons
 
 - `npm run check` formats and lints. No source file is longer than 300 lines, and a test holds that.
 - A world is named by its name, never by a number.
-- Before and after a change to a shader, run `npm run frames` with nothing else running. It prints frame times at the six heaviest moments. They should stay at the refresh rate of the screen.
+- Before and after a change to a shader, run `npm run frames` with nothing else running. It prints frame times at the heaviest moments. They should stay at the refresh rate of the screen.
 
 ## What is real
 
@@ -80,7 +80,7 @@ Jezero crater comes from the maps made to land Perseverance, published by [USGS 
 
 The rover is [NASA’s Perseverance model](https://github.com/nasa/NASA-3D-Resources), reduced to 110,000 triangles in `public/models/rover.bin.gz` with its paint in `rover_paint.webp`. Venera 13 was built for this story from photographs. The sky is NASA’s [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851), reduced to `milky_way.webp`. The shader takes out its grey background and draws the bright stars, which do not follow a star catalogue. Each world leans as far as it really does, and Saturn, Jupiter, Uranus and Neptune are as flattened as they really are.
 
-The rock is “Cheyava Falls”, found in July 2024 in Neretva Vallis. Its [spots](https://www.jpl.nasa.gov/news/nasas-perseverance-rover-scientists-find-intriguing-mars-rock/) are millimetres across and drawn larger here. Atmosphere depth and the brightness of the outer worlds are exaggerated. The zone’s move outward is drawn larger than the real one: the Sun grows [about 10% brighter](https://phys.org/news/2015-02-sun-wont-die-billion-years.pdf) in a billion years, and [one climate model](https://www.sciencedaily.com/releases/2013/12/131216142310.htm) has the oceans gone by then. The lightning on Venus, the rover’s exact path and speed, and the dust devil are imagined.
+The rock is “Cheyava Falls”, found in July 2024 in Neretva Vallis. Its [spots](https://www.jpl.nasa.gov/news/nasas-perseverance-rover-scientists-find-intriguing-mars-rock/) are millimetres across and drawn larger here. Atmosphere depth and the brightness of the outer worlds are exaggerated. The Sun grows [about 10% brighter](https://phys.org/news/2015-02-sun-wont-die-billion-years.pdf) in a billion years, and [one climate model](https://www.sciencedaily.com/releases/2013/12/131216142310.htm) has the oceans gone by then. The lightning on Venus, the rover’s exact path and speed, the sky over the lake on Mars and the shapes of the ring ice are imagined.
 
 ## Tests
 

@@ -2,9 +2,8 @@ import { type Vec, cross, mix, rad, unit } from './math.ts'
 import { type WorldName, orbits } from './orbits.ts'
 import { type Pose, from } from './pose.ts'
 
-// What the viewer adds: which way they lean to look around, in radians, how hard they press,
-// and a clock for rough air that runs on while the story waits.
-export type Rig = { yaw: number; pitch: number; press: number; beat: number }
+// What the viewer adds: which way they lean to look around, in radians, and a clock for rough air that runs on while the story waits.
+export type Rig = { yaw: number; pitch: number; beat: number }
 
 // The camera for a pose, in radii of a world and measured from its middle.
 export function cameraOf(p: Pose, world: WorldName, rig?: Rig, push = 0, beat = 0) {
@@ -36,8 +35,7 @@ export function cameraOf(p: Pose, world: WorldName, rig?: Rig, push = 0, beat = 
     forward,
     eye,
     height: Math.hypot(...eye) - 1,
-    // The picture tightens a little when the viewer presses.
-    fov: fov * rad * (1 - 0.035 * (rig?.press ?? 0)),
+    fov: fov * rad,
     shift,
     // The same spot measured from the Sun.
     among: mix(at, eye, 1, radius),

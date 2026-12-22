@@ -4,8 +4,6 @@ import { AIM, aimAt, onRock } from '../../src/story/laser.ts'
 import { curve, dot } from '../../src/story/math.ts'
 import { moon } from '../../src/story/moon.ts'
 import { acts, cameraAt, groundAt, lines } from '../../src/story/timeline.ts'
-import { orbits } from '../../src/story/orbits.ts'
-import { waterAt } from '../../src/story/water.ts'
 import { worlds } from '../../src/story/worlds.ts'
 
 const lineWith = (words) => lines.find((l) => l.text.includes(words))
@@ -36,14 +34,7 @@ test('the Moon is where it really is, and stands clear of the Earth and the word
     assert(Math.hypot(...moon.at.map((v, k) => v - cameraAt(t).eye[k])) > moon.radius * 1.5)
 })
 
-test('the pointer tells the truth: water by distance, and the laser on the rock', () => {
-  const water = (name, age) => Math.round(waterAt(Math.hypot(...orbits[name].at), age))
-  assert.deepEqual(
-    ['Venus', 'Earth', 'Mars', 'Jupiter'].map((n) => water(n, 0)),
-    [0, 1, 1, 2],
-  )
-  // In a billion years the zone has left us.
-  assert.equal(water('Earth', 1), 0)
+test('the laser lands on the rock, wherever the viewer points', () => {
   const eye = groundAt(acts.find((a) => a.say === 'Fire the laser').at)
   const to = (at) => at.map((v, k) => v - eye.eye[k])
   aimAt(eye, to(onRock(AIM))).forEach((v, k) => assert(Math.abs(v - AIM[k]) < 1e-6))

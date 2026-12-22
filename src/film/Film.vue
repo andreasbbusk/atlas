@@ -14,7 +14,7 @@ import Words from './Words.vue'
 import { createAnswers } from './answers.ts'
 import { backdropAt } from './backdrop.ts'
 import { createGaze } from './gaze.ts'
-import { type Label, giveWay, nameLand, nameMap, nameWorlds, nameZones } from './labels.ts'
+import { type Label, nameLand, nameMap, nameWorlds, nameZones } from './labels.ts'
 import { playerKeys } from './keys.ts'
 import { createPlayer } from './player.ts'
 import { type Spot, place } from './screen.ts'
@@ -24,10 +24,10 @@ const emit = defineEmits<{ fail: [] }>()
 const canvas = ref<HTMLCanvasElement>()
 const ready = ref(false)
 const player = createPlayer()
-const { time, still, jumping, act, charge, waits } = player
+const { time, still, jumping, act, waits } = player
 const gaze = createGaze()
 const answers = createAnswers()
-const { tip, target } = answers
+const { target } = answers
 
 // The map opens from the ending, and closes back onto it.
 const map = createMap()
@@ -98,14 +98,14 @@ function wander(delta: number) {
 function tell(delta: number) {
   player.step(delta)
   if (player.held()) gaze.reset(time.value)
-  else gaze.step(delta, elapsed, player.rests(), act.value ? charge.value : undefined, coverAt(time.value))
+  else gaze.step(delta, elapsed, player.rests(), coverAt(now.value), shot.value.ground === 'rings')
   const frame = frameAt(now.value, gaze.rig())
-  const { camera, zone, age } = frame
+  const { camera, zone } = frame
   const aims = waits.value ? act.value?.aims : undefined
-  if (!player.held()) answers.step(delta, elapsed, { camera, time: time.value, zone, age }, aims === 'laser')
+  if (!player.held()) answers.step(delta, elapsed, { camera, time: time.value }, aims === 'laser')
   if (aims === 'camera') view.value = { x: gaze.look[0], y: gaze.look[1] }
-  labels.value = giveWay(nameWorlds(camera, frame.chart, time.value), tip.value)
-  notes.value = giveWay([...nameZones(camera, zone, age), ...nameLand(camera, time.value)], tip.value)
+  labels.value = nameWorlds(camera, frame.chart, time.value)
+  notes.value = [...nameZones(camera, zone), ...nameLand(camera, time.value)]
   earth.value = place('Earth', camera)
   return player.held() ? frame : { ...frame, ...answers.given() }
 }
@@ -180,11 +180,11 @@ onUnmounted(() => {
     <SolarMap v-if="roaming" ref="chart" :map="map" :labels="labels" @leave="leave" />
     <template v-else>
       <h1 :class="{ shown: ready && time < 1.2 }">The Goldilocks Paradox</h1>
-      <Hints :time="time" :act="act" :charge="charge" :view="view" :target="target" :tip="tip" :earth="earth" />
+      <Hints :time="time" :act="act" :view="view" :film="canvas" :target="target" :earth="earth" />
       <Names :labels="labels" :notes="notes" />
       <Words :line="line" />
       <Ending :shown="ended" @roam="roam" @again="again" />
-      <ActButton :act="ready ? act : undefined" :charge="charge" :finger="finger" @fire="player.fire" />
+      <ActButton :act="ready ? act : undefined" :finger="finger" @fire="player.fire()" />
       <PauseButton v-model="still" :told="time / length" />
     </template>
   </main>
@@ -247,7 +247,7 @@ h1.shown {
     translate 1.4s var(--out) 0.2s;
 }
 
-/* A graduated filter, as over any bright sky: Mars is too pale for light words. */
+/* A graduated filter, as over any bright sky: down on a world it is too pale for light words. */
 .stage::before {
   content: '';
   position: absolute;
@@ -261,10 +261,21 @@ h1.shown {
 .dusty.grounded::before {
   background: linear-gradient(#1a0d04c4, #1a0d0466 26vh, #1a0d0400 52vh);
 }
-.dusty.spoken::before {
+.hot::before {
+  background: radial-gradient(64vw 52vh at 8vw 16vh, #4a1c04b0, #4a1c0400);
+}
+.icy::before {
+  background: linear-gradient(#03060cd9, #03060c99 26vh, #03060c00 48vh);
+}
+.icy.spoken::before,
+.dusty.spoken::before,
+.hot.spoken::before {
   opacity: 1;
 }
 @media (aspect-ratio < 1.15) {
+  .stage::before {
+    display: none;
+  }
   /* The shade under the words is dark here, whatever is behind it. */
   .bright {
     --ink: #f6f3ec;
