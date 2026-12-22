@@ -1,6 +1,7 @@
 import { Camera, dither, onScreen } from "./lib/camera.wgsl"
 import { noise } from "./lib/noise.wgsl"
 import { onMap, receive } from "./lib/shadow.wgsl"
+import { GLOW } from "./venus/dust.wgsl"
 
 // The two machines: Perseverance, and Venera 13 under its parachute. Drawn before the ground,
 // which then hides them, shades them with its air, and takes their shadow.
@@ -12,7 +13,7 @@ struct Params {
   high: vec4f, low: vec4f, // light from above and from the ground; high.w turns the head
   loose: f32, // parachute drift
   venus: f32,
-  arm: vec4f, // how far the shoulder, the elbow and the wrist are turned
+  arm: vec4f, // how far the shoulder, the elbow and the wrist are turned; for Venera, how far its arm has dropped
 }
 @group(0) @binding(0) var<uniform> params: Params;
 @group(0) @binding(1) var paint_map: texture_2d<f32>;
@@ -26,7 +27,7 @@ struct In {
 struct Out {
   @builtin(position) clip: vec4f,
   @location(0) world: vec3f, @location(1) normal: vec3f, @location(2) uv: vec2f,
-  @location(3) paint: vec3f, @location(4) matter: vec2f, @location(5) own: vec3f, @location(6) part: f32,
+  @location(3) paint: vec3f, @location(4) matter: vec4f, @location(5) own: vec3f, @location(6) part: f32,
 }
 
 // The robot arm bends at its shoulder, elbow and wrist. Each is a point in the plane it moves in:
@@ -35,6 +36,8 @@ fn bend(q: vec2f, a: f32) -> vec2f { return vec2f(q.x*cos(a)+q.y*sin(a),q.y*cos(
 const SHOULDER = vec2f(.823,1.342);
 const ELBOW = vec2f(.823,2.161);
 const WRIST = vec2f(1.576,2.161);
+// Where Venera's arm turns: an angle around the probe, a distance and a height. ARM in tools/venera/instruments.mjs.
+const HINGE = vec3f(3.76159,.86,.235);
 struct Placed { world: vec3f, normal: vec3f, own: vec3f, part: f32 }
 fn place(v: In) -> Placed {
   let part = round(v.position.w*32767.);
@@ -66,6 +69,17 @@ fn place(v: In) -> Placed {
       p = vec3f(r.x,p.y,r.y);
       n = vec3f(n.x*cos(a)+n.z*sin(a),n.y,-n.x*sin(a)+n.z*cos(a));
     }
+  } else if (part > 1.5) {
+    // The arm that feels the ground drops outward about its hinge.
+    let away = vec2f(cos(HINGE.x),sin(HINGE.x));
+    let q = p*unit;
+    let r = bend(vec2f(q.y-HINGE.z,dot(q.xz,away)-HINGE.y),-params.arm.x);
+    let side = q.xz-away*dot(q.xz,away);
+    let flat = side+away*(HINGE.y+r.y);
+    p = vec3f(flat.x,HINGE.z+r.x,flat.y)/unit;
+    let m = bend(vec2f(n.y,dot(n.xz,away)),-params.arm.x);
+    let across = n.xz-away*dot(n.xz,away);
+    n = vec3f(across.x+away.x*m.y,m.x,across.y+away.y*m.y);
   } else if (part > .5 && params.loose > 0.) {
     // Let go: it slows, the lander does not.
     let t = params.loose;
@@ -79,7 +93,7 @@ fn place(v: In) -> Placed {
 
 @vertex fn vs_main(v: In) -> Out {
   let m = place(v);
-  return Out(onScreen(params.camera,m.world,params.at.w*.4),m.world,m.normal,v.uv,v.paint.rgb*v.paint.rgb,v.matter.rg,m.own,m.part);
+  return Out(onScreen(params.camera,m.world,params.at.w*.4),m.world,m.normal,v.uv,v.paint.rgb*v.paint.rgb,v.matter,m.own,m.part);
 }
 struct Lit { @builtin(position) clip: vec4f, @location(0) depth: f32 }
 @vertex fn vs_shadow(v: In) -> Lit {
@@ -93,6 +107,17 @@ struct Lit { @builtin(position) clip: vec4f, @location(0) depth: f32 }
   let view = normalize(params.camera.eye.xyz-v.world);
   var n = normalize(v.normal);
   if (dot(n,view) < 0.) { n = -n; }
+  let probe = params.venus > .5;
+  // Quilted cloth and thin metal are never quite smooth.
+  let crease = select(0.,v.matter.w,probe);
+  if (crease > 0.) {
+    let q = v.own*vec3f(17.,23.,17.);
+    let e = vec2f(.12,0.);
+    let w = noise(q);
+    n = normalize(n-crease*.55*(vec3f(noise(q+e.xyy),noise(q+e.yxy),noise(q+e.yyx))-w));
+  }
+  // How much of the sky this spot sees past the rest of the probe.
+  let sky = select(1.,v.matter.z*v.matter.z*(3.-2.*v.matter.z),probe);
   let l = params.sun.xyz;
   var albedo = v.paint*pow(textureSampleLevel(paint_map,smooth_sampler,v.uv,0.).rgb,vec3f(2.2));
   var rough = v.matter.x;
@@ -108,7 +133,7 @@ struct Lit { @builtin(position) clip: vec4f, @location(0) depth: f32 }
 
   let turn = dither(params.camera,v.clip.xy);
   let open = receive(shadow,smooth_sampler,(v.world-params.at.xyz)/params.sun.w+n*.012,l,turn,mix(.0014,.03,params.venus),mix(.0022,.004,params.venus));
-  let nl = max(dot(n,l),0.)*open;
+  let nl = max(dot(n,l),0.)*open*mix(1.,sky,.6);
   let nv = max(dot(n,view),.02);
   let h = normalize(l+view);
   let a2 = pow(rough,4.);
@@ -122,9 +147,15 @@ struct Lit { @builtin(position) clip: vec4f, @location(0) depth: f32 }
   let round = params.high.rgb*(.5+.5*n.y)+params.low.rgb*params.high.rgb*(.5-.5*n.y);
   let bounce = reflect(-view,n);
   let edge = mix(.05,.8,rough);
-  let mirror = mix(params.low.rgb*params.high.rgb*.8,params.high.rgb*1.25,smoothstep(-edge,edge,bounce.y+.1*grit));
+  var mirror = mix(params.low.rgb*params.high.rgb*.8,params.high.rgb*1.25,smoothstep(-edge,edge,bounce.y+.1*grit));
+  if (probe) {
+    // What bare metal shows on Venus: dark ground, a bright rim of haze, and one side of the sky aglow.
+    let rim = exp(-abs(bounce.y-.06)*mix(9.,2.5,rough));
+    let glow = pow(max(dot(bounce,GLOW)*.5+.5,0.),mix(14.,4.,rough));
+    mirror = params.high.rgb*(mix(.16,.5,smoothstep(-edge,edge,bounce.y))+.5*rim*mix(1.,.6,rough)+1.7*glow);
+  }
   // Under the body and between parts little light gets in.
-  let tucked = mix(.45,1.,smoothstep(-.2,.7,n.y))*mix(.55,1.,open*.5+.5);
+  let tucked = mix(.45,1.,smoothstep(-.2,.7,n.y))*mix(.55,1.,open*.5+.5)*sky;
   let glancing = f0+(max(vec3f(1.-rough),f0)-f0)*pow(1.-nv,5.);
   let color = (albedo*(1.-metal)*(1.-fresnel)+min(d*g,12.)*fresnel)*params.sunlight.rgb*nl
     +(albedo*(1.-metal)*round+mirror*glancing)*tucked;

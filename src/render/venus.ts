@@ -29,16 +29,17 @@ export function createVenus(kit: Kit): Ground {
   })
   let probe: Machine | undefined
   const stance = (time: number, elapsed: number): Stance => {
-    const { at, loose } = probeAt(time)
+    const { at, loose, arm, rock } = probeAt(time)
     // It turns slowly on its way down, and swings a little under the parachute.
     const turn = 0.6 + at[1] * 0.02
     const hang = Math.min(1, Math.max(0, at[1]) / 20) * 0.07 * (loose ? 0.6 : 1)
     return {
       at,
       loose,
+      arm: [arm, 0, 0],
       size: 1,
       reach: REACH,
-      top: unit([Math.sin(elapsed * 0.7) * hang, 1, Math.cos(elapsed * 0.9) * hang]),
+      top: unit([Math.sin(elapsed * 0.7) * hang + rock, 1, Math.cos(elapsed * 0.9) * hang + rock * 0.6]),
       ahead: unit([Math.sin(turn), 0, Math.cos(turn)]),
       sun: [0, 1, 0],
       sunlight: [0.5, 0.33, 0.17],
@@ -56,7 +57,11 @@ export function createVenus(kit: Kit): Ground {
       const { slabs, tone, paint } = pick(FILES, get)!
       const { at, flash, mist, dust } = probeAt(time)
       probe!.set(stance(time, elapsed), camera, paint)
-      pass.set({ slabs, tone, params: { camera, elapsed, cover, probe: [...at, REACH], flash, act: [mist, dust] } })
+      pass.set({
+        slabs,
+        tone,
+        params: { camera, elapsed, cover, probe: [...at, REACH], flash, act: [mist, dust] },
+      })
     },
     warm: (f, scene) => f.pass(scene, pass),
     draw(f, scene) {

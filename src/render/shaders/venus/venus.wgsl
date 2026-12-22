@@ -1,7 +1,7 @@
 import { Camera, dither, through } from "../lib/camera.wgsl"
 import { noise } from "../lib/noise.wgsl"
 import { receive } from "../lib/shadow.wgsl"
-import { droplets, landing } from "./dust.wgsl"
+import { GLOW, droplets, landing } from "./dust.wgsl"
 import { billows } from "./billows.wgsl"
 
 // Venus, from above the clouds down to the ground.
@@ -49,7 +49,6 @@ fn slabHeight(p: vec2f, lod: f32) -> f32 {
 }
 const RELIEF = .5;
 
-const GLOW = vec3f(.33,.3,.89);
 // Air this thick is its own light source. It pales with height, from rust to cream.
 fn air(d: vec3f, y: f32) -> vec3f {
   let up = clamp(y/60.,0.,1.);
@@ -74,7 +73,11 @@ fn tops(p: vec2f, t: f32) -> f32 {
   let drift = vec2f(params.elapsed*.0003,0.);
   let a = soft(p*.0031+drift);
   let b = soft(p*.0119-drift*2.+a.rg*.05);
-  return DECK-13.+a.r*20.+(b.g-.5)*8.+(soft(p*.027+b.rg*.06).b-.5)*3.6*exp(-t*.004);
+  let c = soft(p*.027+b.rg*.06);
+  // Folding the noise makes round heads with creases between them.
+  let heads = 1.-abs(2.*b.g-1.);
+  let small = 1.-abs(2.*c.r-1.);
+  return DECK-15.+a.r*20.+heads*heads*7.+(small*small-.4)*4.2*exp(-t*.004);
 }
 struct Veil { light: vec3f, through: f32, at: f32 }
 const HAZE = vec3f(.60,.49,.33);
@@ -186,7 +189,7 @@ fn venus(o: vec3f, d: vec3f, jitter: f32, thing: vec4f) -> vec4f {
     let key = max(dot(n,normalize(GLOW+vec3f(0.,.25,0.))),0.);
     let open = rock.tone.y*mix(1.,.55+.6*fine.tone.y,near)*smoothstep(-.05,.45,rock.shape.z);
     let basalt = mix(vec3f(.105,.075,.055),vec3f(.40,.285,.20),smoothstep(.12,.62,rock.tone.x*mix(1.,.6+.8*fine.tone.x,near)));
-    color = basalt*vec3f(1.5,.74,.3)*(sky*.52+key*1.05)*mix(.22,1.,open);
+    color = basalt*vec3f(1.5,.74,.3)*(sky*.52+key*1.05*mix(.35,1.,shade))*mix(.22,1.,open);
     // Stone polished by hot, dense wind catches the sky at low angles.
     let shine = pow(1.-max(dot(n,-d),0.),5.)*open;
     color += overcast(reflect(d,n),0.)*shine*.32;

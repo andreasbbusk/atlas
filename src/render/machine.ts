@@ -22,6 +22,7 @@ export type Stance = {
   rolled?: number
   look?: number
   arm?: Vec
+  // For Venera the first of the arm's angles is how far its own arm has dropped.
   loose?: number
 }
 
