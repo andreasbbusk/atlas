@@ -1,6 +1,8 @@
 # Atlas — The Goldilocks Paradox
 
-Atlas is a 21-scene desktop journey from Earth to the outer solar system. It follows one question across the Sun, eight planets and two icy moons. How can oceans survive where sunlight barely reaches?
+Atlas is an interactive film about one question: why is Earth the one that kept its oceans? It follows real missions, rendered live in the browser: Venera 13 down to the ground of Venus, Perseverance to a rock in a dry river valley on Mars, and Cassini to the shadow of Saturn, where it looked back at us. It plays at its own pace and waits at six moments for a single press: begin, cut the parachute, take a picture, bring the water back, fire the laser, and find Earth from Saturn. When it ends, a map of all eight planets opens.
+
+The film is drawn with WebGPU. A browser or device without it gets a short message asking for a better one. There is no lesser version.
 
 ## Run locally
 
@@ -13,56 +15,84 @@ npm run dev
 
 To preview the production build, run `npm run build` followed by `npm run preview`. Deploy the contents of `dist/` at the site root so the asset paths resolve.
 
-## Explore
+## Controls
 
-| Input                                                 | Action                                                                                         |
-| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Mouse wheel or trackpad                               | Scroll continuously through the story                                                          |
-| Arrow keys                                            | Step through the story                                                                         |
-| Home / End                                            | Jump to the opening or closing scene                                                           |
-| Select a close-up in the text, tap a world or press F | Open the observation that matches the current passage                                          |
-| Explore button or double-click                        | Open the featured world                                                                        |
-| Numbered views in Explore                             | Choose one of three observations per world. Select it again to restore the camera and lighting |
-| Zoom                                                  | Magnify the view up to 3×, including still images                                              |
-| Sunlight or Solar eclipse                             | Change the phase of a world or move the Moon across the Sun in the live renderer               |
-| Escape                                                | Return to the story                                                                            |
-| Drag a planet or moon                                 | Rotate it in the live renderer. Use focus mode during the two Earth sequences                  |
-| Pause button                                          | Pause rotation, solar flares and star drift                                                    |
+| Input                                               | Action                                                                                                                                                                             |
+| --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Press anywhere, Space, Enter or a turn of the wheel | Carry out the act on screen                                                                                                                                                        |
+| Move the pointer, or drag on a touch screen         | Look around a little while the story waits. Over the orbits, see what water would do at that distance. The rover looks your way, and the picture and the laser aim where you point |
+| Arrow keys, Page Up / Down                          | Previous or next act                                                                                                                                                               |
+| Space between acts, or the pause button             | Pause. The ring shows how far the story has come                                                                                                                                   |
+| Home / End                                          | Opening or ending                                                                                                                                                                  |
+| Explore the map                                     | From the ending. Leaving the map returns there                                                                                                                                     |
+| On the map                                          | Choose a world to fly there. Drag turns, wheel or pinch zooms, Escape goes back. Venus and Mars can be landed on                                                                   |
 
-Each of the 11 worlds has three [guided views](src/core/observations.ts). Compare Venus before and after the radar reveal, follow the Nile after dark or tilt Saturn’s rings by dragging vertically. The 33 WebP files in `public/views/inspect` are square captures of the same shader at 1×. Browsers without WebGPU load the selected still and apply the view’s zoom.
+## How it is built
 
-The 21 scenes span 26 scroll steps. In “A narrow strip of light”, scroll from Earth’s current orbit to a more distant orbit, then closer to the Sun. Sunlight follows the inverse-square law, with Earth’s mean orbital distance set to 1 AU. The sunrise grows into the next scene. In “After sunset”, scrolling reveals infrared colours based on latitude and cloud texture. On Venus the cloud deck gives way to the terrain below. On Mars water fills the northern lowlands and recedes. All four sequences reverse with scroll. Ice cover and thermal colour are illustrations, not climate predictions.
+The picture is a function of one number: the film's time in seconds. Four folders, and each depends only on those above it.
 
-Scrolling and keyboard navigation keep the URL clean. Existing links such as `#venus` still open their chapter and the app then clears the fragment. Reduced motion disables star drift, starts rotation paused and switches directly between camera positions. Without WebGPU, the tour switches between still views, including the night side of Earth, the northern ocean on Mars and both moons.
+| Folder                   | Job                                                                                                                                     |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| [src/story](src/story)   | What happens. Orbits, camera moves, lines, acts and machines, as plain functions of time. It knows nothing of browsers and runs in Node |
+| [src/render](src/render) | Draws one moment. Takes a `Frame` and nothing else                                                                                      |
+| [src/map](src/map)       | The solar system as a map. The same worlds, moves and landings, with the viewer at the controls                                         |
+| [src/film](src/film)     | Plays the story. The clock, the acts, the pointer and the words                                                                         |
+
+[Atlas.vue](src/Atlas.vue) shows the film, or the message when it cannot be drawn.
+
+**The story.** [timeline.ts](src/story/timeline.ts) puts five shots on one clock. Each file in [shots](src/story/shots) holds one: its lines, its effects, the moments it waits, and a few camera moves. A move follows one subject by a few plain numbers. [join.ts](src/story/join.ts) joins two moves about a spot both can see, so the camera never doubles back. [scene.ts](src/story/scene.ts) says what stands where at a given second.
+
+**The renderer.** [renderer.ts](src/render/renderer.ts) draws a frame in this order: the world from space, the ground, the last few frames folded together into a sharp full-size picture, bloom, and the grade.
+
+- [space.ts](src/render/space.ts) draws worlds, rings, orbits and the sky. [venus.ts](src/render/venus.ts) and [mars.ts](src/render/mars.ts) draw the two places the film lands. Both have the shape of `Ground` in [ground.ts](src/render/ground.ts), and the renderer treats them alike.
+- [shaders](src/render/shaders) mirrors that: one folder per place. What several of them share is in `lib`. WGSL modules can share functions, but only the entry file may hold bindings.
+- A scene is drawn at 45 to 60% of the screen's pixels, and [history.ts](src/render/history.ts) rebuilds the rest over time. [quality.ts](src/render/quality.ts) lowers that share when frames run long.
+- Maps load for the world in view and the ones beside it, and are freed after. They upload in strips, so they never stall the picture.
+
+**The film.** [Film.vue](src/film/Film.vue) holds the frame loop and connects the parts. [player.ts](src/film/player.ts) is the clock and the acts, [gaze.ts](src/film/gaze.ts) looks around while the story waits, and [answers.ts](src/film/answers.ts) is what the pointer touches: the orbits, the rover's head and the laser.
+
+To work on one moment, open `#venus`, `#mars`, `#saturn` or `#home`. In the console `story(300)` holds an exact second, and `story(300, true)` plays on from it.
+
+### Rules
+
+- `npm run check` formats and lints. No source file is longer than 300 lines, and a test holds that.
+- A world is named by its name, never by a number.
+- Before and after a change to a shader, run `npm run frames` with nothing else running. It prints frame times at the six heaviest moments. They should stay at the refresh rate of the screen.
+
+## What is real
+
+The ground underfoot is scanned from real sand and stone by [Poly Haven](https://polyhaven.com), all CC0:
+
+- Venus: “Rocky Terrain”, in `venus_ground.webp` and `rock_tone.webp`.
+- Mars sand: `red_laterite_soil_stones`, in `sand_ground.webp` and `sand_tone.webp`.
+- The Moon’s heights: NASA’s [CGI Moon Kit](https://svs.gsfc.nasa.gov/4720), resized to `moon_height.webp`.
+- Loose stones: `namaqualand_boulder_03`, `namaqualand_boulder_05`, `moon_rock_01`, `moon_rock_03`, `moon_rock_04` and `rock_09`, reduced and packed in `public/models/rocks.bin.gz`, `rock_paint.webp` and `rock_shape.webp`.
+
+Jezero crater comes from the maps made to land Perseverance, published by [USGS and NASA](https://astrogeology.usgs.gov/search/map/mars_2020_terrain_relative_navigation_ctx_dtm_mosaic) in the public domain:
+
+- `jezero_height.webp` and `jezero_photo.webp` cover 41 km, from the CTX mosaics at 20 m and 5 m.
+- `delta_height.webp` and `delta_photo.webp` cover the 10 km around the delta, from the HiRISE mosaics at 1 m and 25 cm, reduced to 5 m and 2.5 m. Gaps are filled from CTX.
+- Heights are true to scale. They sit in the red and green channels: `(256 × red + green) × step − 2900 m`, with a step of 0.5 m and 0.25 m. The files must stay lossless.
+- Ground finer than the photographs repeats the crater’s own texture at a smaller size, then scanned sand.
+- The lake stands at −2400 m, near the level of the crater’s outlet.
+
+`mars_region.webp` (24° wide, Viking colour mosaic MDIM 2.1) and `mars_near.webp` (4° wide, THEMIS infrared mosaic) fill in the way down. Both come from the [USGS Astrogeology map service](https://planetarymaps.usgs.gov/) in the public domain.
+
+The rover is [NASA’s Perseverance model](https://github.com/nasa/NASA-3D-Resources), reduced to 110,000 triangles in `public/models/rover.bin.gz` with its paint in `rover_paint.webp`. Venera 13 was built for this story from photographs. The sky is NASA’s [Deep Star Maps 2020](https://svs.gsfc.nasa.gov/4851), reduced to `milky_way.webp`. The shader takes out its grey background and draws the bright stars, which do not follow a star catalogue. Each world leans as far as it really does, and Saturn, Jupiter, Uranus and Neptune are as flattened as they really are.
+
+The rock is “Cheyava Falls”, found in July 2024 in Neretva Vallis. Its [spots](https://www.jpl.nasa.gov/news/nasas-perseverance-rover-scientists-find-intriguing-mars-rock/) are millimetres across and drawn larger here. Atmosphere depth and the brightness of the outer worlds are exaggerated. The zone’s move outward is drawn larger than the real one: the Sun grows [about 10% brighter](https://phys.org/news/2015-02-sun-wont-die-billion-years.pdf) in a billion years, and [one climate model](https://www.sciencedaily.com/releases/2013/12/131216142310.htm) has the oceans gone by then. The lightning on Venus, the rover’s exact path and speed, and the dust devil are imagined.
 
 ## Tests
 
-Run `npm test` to run both suites. The browser tests use Playwright with an installed copy of Google Chrome and require WebGPU for the live rendering checks.
+`npm test` runs everything. The browser tests use Playwright with an installed copy of Google Chrome and need WebGPU.
 
-- `npm run test:unit` runs in under a second without a browser or build. It checks the camera paths, chapter links, passages, still views, reading fades, story lighting and the texture cache.
-- `npm run test:e2e` type-checks and builds, then runs `tests/tour.test.mjs` against the production build. It checks scroll momentum, dragging, star drift, focus mode, chapter links, keyboard controls and the reduced-motion fallback with WebGPU disabled.
+- `npm run test:unit` takes about a second and needs no browser. It checks that each picture matches its words, that every camera move is smooth and stays above the ground, that the worlds stand where they should, and that a slow machine gives up pixels before motion.
+- `npm run test:e2e` type-checks, builds, and plays the film and the map in Chrome. An error or warning on the page fails the test.
 
-## Flight paths
+## Other sources
 
-[Lenis](https://github.com/darkroomengineering/lenis) tracks scroll in [useTour.ts](src/composables/useTour.ts). Each scroll step spans 1,150 CSS pixels. Lenis smooths wheel and trackpad motion and queues at most 36% of a scene ahead of the camera. Reversing direction clears that momentum. Small scrolls keep their position. Vertical touch swipes scroll the page, including over planets.
-
-The planets and ring planes are computed in the shader. Each shot in [journey.ts](src/core/journey.ts) carries its own link id, passages, still views and transition style, and each body in [bodies.ts](src/core/bodies.ts) its maps and disc sizes. The shader receives story timing as uniforms, so shots can be added or reordered without changing it. Each camera mark defines a projected centre, radius, lighting angle, longitude and pitch. Rotation stays within roughly six degrees of the chosen longitude. Dragging turns the globe freely and scrolling releases the manual offset. Portrait screens place the scene above the text. The paths are composed for the story. They do not reconstruct orbital positions.
-
-- Earth opens below the frame. The camera follows the horizon as it pulls away to reveal the globe.
-- When the story stays on a planet, the camera banks around the same sphere. Between planets, the nearby world leaves through its nearest side while the next approaches from a distant point across the frame.
-- Europa and Enceladus enter from opposite sides of the orbital plane as Jupiter and Saturn clear the reading area. The path test checks projected separation at 1,000 intervals per transition, including the full outer radius of Saturn’s rings.
-- The final approach brings Earth back to the centre above the closing paragraph.
-
-## Rendering and sources
-
-The guide draws on NASA observations of the [solar corona](https://science.nasa.gov/sun/facts/), [Mercury’s crater rays](https://science.nasa.gov/mercury/facts/), [lights along the Nile](https://science.nasa.gov/earth/earth-observatory/city-lights-illuminate-the-nile-79807/), [Valles Marineris](https://science.nasa.gov/3d-resources/mars-valles-marineris/), [Jupiter’s white ovals](https://science.nasa.gov/image-article/apod-1997-august-08-white-oval-clouds-on-jupiter/), [Saturn’s shadows](https://science.nasa.gov/photojournal/me-and-my-shadow/) and [Europa’s fractures](https://science.nasa.gov/missions/europa-clipper/europa-clipper-resources/europas-crisscrossed-ridges-and-fractures/). The camera angles and lighting are illustrative. Embedded shadows in the original mosaics remain fixed as sunlight moves.
-
-- Mars uses [MGS MOLA topography](https://pds-geosciences.wustl.edu/missions/mgs/megdr.html) from NASA’s Planetary Data System. The 16 pixels per degree file `megt90n000eb.img` was averaged in 2×2 blocks, shifted by 180° to align with the colour map and encoded from −6 to +6 km in an 8-bit PNG. The shader fills low terrain to −2.5 km relative to the Martian datum and uses the Earth cloud texture for illustrative mist. The [lake at Jezero](https://science.nasa.gov/mission/mars-2020-perseverance/science-highlights/) is established. The [northern ocean](https://ntrs.nasa.gov/citations/20230001221) remains a hypothesis. The waterline uses present terrain and is not a reconstruction of an ancient coast.
-- Venus uses the Solar System Scope cloud and surface maps. The reveal illustrates how [radar sees through Venus’s clouds](https://science.nasa.gov/image-detail/venus-2/).
-
-- [Europa mosaic](https://astrogeology.usgs.gov/search/map/europa_voyager_galileo_ssi_global_mosaic_500m) by USGS Astrogeology, using Galileo and Voyager imagery. [Enceladus mosaic](https://science.nasa.gov/photojournal/map-of-enceladus/) by NASA/JPL/Space Science Institute, cropped and resized. The shader adds colour to both monochrome maps and illustrates the [south polar jets on Enceladus](https://science.nasa.gov/resource/ocean-inside-saturns-moon-enceladus/). Moon measurements come from NASA’s [Europa](https://science.nasa.gov/jupiter/jupiter-moons/europa/europa-facts/) and [Enceladus](https://science.nasa.gov/saturn/moons/enceladus/) pages.
+- Planet and ring maps by [Solar System Scope](https://www.solarsystemscope.com/textures/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Some were resized and recompressed.
+- Heights on Mars from orbit: [MGS MOLA topography](https://pds-geosciences.wustl.edu/missions/mgs/megdr.html) from NASA's Planetary Data System. `megt90n000eb.img` was averaged in 2×2 blocks, shifted by 180° to line up with the colour map, and encoded from −6 to +6 km in an 8-bit PNG.
+- Figures from the [NASA planetary fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/) and [NASA Science](https://science.nasa.gov/solar-system/).
 - [Anybody](public/fonts/anybody-OFL.txt) and [Onest](public/fonts/onest-OFL.txt) are bundled under the SIL Open Font License.
-- [Motion and vgpu](https://motion.dev/docs/vgpu) animate the WGSL shader in `src/core/planet.wgsl`. Explore approximates the flattening of the giant planets and intersects viewing rays with the ring planes of Saturn and Uranus. Four [Uranian ring radii](https://nssdc.gsfc.nasa.gov/planetary/factsheet/uranringfact.html) are shown with exaggerated widths.
-- Planet, ring and Milky Way maps by [Solar System Scope](https://www.solarsystemscope.com/textures/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Mercury and Venus use 4K versions of the 8K surface maps. The Sun shader samples the same map at three scales for surface detail and stretches a band around the edge for the corona. Some maps were resized and recompressed. The stills in `public/views` include custom lighting, atmospheric effects and compositing.
-- The [NASA planetary fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/) and [NASA Science](https://science.nasa.gov/solar-system/) inform the chapter data. The tour uses equatorial planet diameters and rounded orbital periods. Rotation speeds, lighting, map positions and scale are illustrative. Venus shows surface relief through its cloud cover.
-- Visual reference and chapter structure inspired by [Goldilox Paradox](https://andreasbusk.dk/works/goldilox-paradox) and [Interstellar](https://interstellar-project.vercel.app/).
+- Inspired by [Goldilox Paradox](https://andreasbusk.dk/works/goldilox-paradox) and [Interstellar](https://interstellar-project.vercel.app/).

@@ -5,7 +5,7 @@ import { test } from 'node:test'
 // One job per file. A file that grows past this has taken on a second one.
 const MOST = 300
 // The scrolling tour is on its way out.
-const TOUR = ['App.vue', 'styles.css', 'core/journey.ts']
+const TOUR = ['App.vue', 'core/journey.ts']
 
 test(`no source file is longer than ${MOST} lines`, () => {
   const src = new URL('../../src/', import.meta.url)

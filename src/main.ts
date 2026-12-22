@@ -1,5 +1,5 @@
 import { createApp } from 'vue'
+import Atlas from './Atlas.vue'
 import './styles.css'
-import App from './App.vue'
 
-createApp(App).mount('#app')
+createApp(Atlas).mount('#app')
