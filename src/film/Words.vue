@@ -1,14 +1,20 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import type { lines } from '../story/timeline.ts'
 
 // What is being said, and the name of the world it is said about.
-defineProps<{ line?: (typeof lines)[number] }>()
+const props = defineProps<{ line?: (typeof lines)[number] }>()
 
-// Set the first stroke of each letter on the margin, not the empty space every letter carries.
+// Each sentence has its own line, and a number is never parted from what it counts.
+const sentences = computed(() =>
+  (props.line?.text.split(/(?<=[.?!]) /) ?? []).map((s) => s.replace(/(\d) (?=\S)|(Venera) /g, '$1$2\u00a0')),
+)
+
+// Set the first stroke of each name on the margin, not the empty space every letter carries.
 const pen = document.createElement('canvas').getContext('2d')!
-function margin(text: string, font: string) {
-  pen.font = font
-  return `${(pen.measureText(text[0]!).actualBoundingBoxLeft / 100).toFixed(4)}em`
+function margin(title: string) {
+  pen.font = '300 100px Satoshi'
+  return `${(pen.measureText(title[0]!).actualBoundingBoxLeft / 100).toFixed(4)}em`
 }
 </script>
 
@@ -16,14 +22,8 @@ function margin(text: string, font: string) {
   <div class="words">
     <Transition name="line">
       <div v-if="line" :key="line.from" class="passage">
-        <h2 v-if="line.title" :style="{ marginLeft: margin(line.title, '300 extra-expanded 100px Anybody') }">
-          {{ line.title }}
-        </h2>
-        <p :style="{ marginLeft: margin(line.text, '400 100px Onest') }">
-          <template v-for="(word, i) of line.text.split(' ')" :key="i"
-            ><span :style="{ '--i': i }">{{ word }}</span>{{ ' ' }}</template
-          >
-        </p>
+        <h2 v-if="line.title" :style="{ marginLeft: margin(line.title) }">{{ line.title }}</h2>
+        <p v-for="(sentence, i) of sentences" :key="i" :style="{ '--i': i }">{{ sentence }}</p>
       </div>
     </Transition>
   </div>
@@ -63,36 +63,35 @@ function margin(text: string, font: string) {
 }
 h2 {
   margin-bottom: 0.36em;
-  font-size: clamp(2.75rem, 5.6vw, 6.5rem);
+  font-size: clamp(3rem, 7.6vw, 8.5rem);
   text-wrap: balance;
 }
 p {
-  font-size: clamp(1.375rem, 2.25vw, 2.5rem);
-  line-height: 1.28;
-  letter-spacing: -0.02em;
-  text-wrap: pretty;
+  font-size: clamp(1.3125rem, 1.96vw, 2.3125rem);
+  line-height: 1.32;
+  letter-spacing: -0.005em;
+  text-wrap: balance;
 }
-span {
-  display: inline-block;
+p + p {
+  margin-top: 0.5em;
 }
-/* Words arrive on their own once called, so nobody stops at half a sentence. */
+/* A sentence at a time. The second waits until the first can have been read. */
 .line-enter-active {
-  transition: opacity 1.4s;
+  transition: opacity 2.4s;
 }
 .line-enter-active h2,
-.line-enter-active span {
+.line-enter-active p {
   transition:
-    opacity 0.7s ease-out,
-    translate 0.8s var(--out);
-  transition-delay: calc(var(--i, 0) * 26ms);
+    opacity 0.7s ease-out calc(var(--i, 0) * 1.1s),
+    translate 0.9s var(--out) calc(var(--i, 0) * 1.1s);
 }
 .line-enter-from h2,
-.line-enter-from span {
+.line-enter-from p {
   opacity: 0;
-  translate: 0 0.28em;
+  translate: 0 10px;
 }
 .line-leave-active {
-  transition: opacity 0.3s ease-in;
+  transition: opacity 0.35s ease-in;
 }
 .line-leave-to {
   opacity: 0;

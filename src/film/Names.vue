@@ -25,7 +25,7 @@ span {
   left: 0;
   top: 0;
   translate: -50% 0;
-  font-size: 0.9375rem;
+  font-size: clamp(0.9375rem, 1.05vw, 1.25rem);
   line-height: 1;
   white-space: nowrap;
   text-shadow:
@@ -33,7 +33,7 @@ span {
     0 0 2px #000;
 }
 .name {
-  padding-top: 14px;
+  padding-top: 17px;
 }
 .note {
   translate: -50% -50%;

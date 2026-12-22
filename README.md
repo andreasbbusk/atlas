@@ -94,5 +94,5 @@ The rock is “Cheyava Falls”, found in July 2024 in Neretva Vallis. Its [spot
 - Planet and ring maps by [Solar System Scope](https://www.solarsystemscope.com/textures/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Some were resized and recompressed.
 - Heights on Mars from orbit: [MGS MOLA topography](https://pds-geosciences.wustl.edu/missions/mgs/megdr.html) from NASA's Planetary Data System. `megt90n000eb.img` was averaged in 2×2 blocks, shifted by 180° to line up with the colour map, and encoded from −6 to +6 km in an 8-bit PNG.
 - Figures from the [NASA planetary fact sheet](https://nssdc.gsfc.nasa.gov/planetary/factsheet/) and [NASA Science](https://science.nasa.gov/solar-system/).
-- [Anybody](public/fonts/anybody-OFL.txt) and [Onest](public/fonts/onest-OFL.txt) are bundled under the SIL Open Font License.
+- The typeface is [Satoshi](https://www.fontshare.com/fonts/satoshi) by the Indian Type Foundry, under the [ITF Free Font License](https://www.fontshare.com/licenses/itf-ffl). That licence does not allow the file in a public repository, so `npm install` fetches it with [tools/font.mjs](tools/font.mjs).
 - Inspired by [Goldilox Paradox](https://andreasbusk.dk/works/goldilox-paradox) and [Interstellar](https://interstellar-project.vercel.app/).

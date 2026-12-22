@@ -30,7 +30,7 @@ defineEmits<{ land: [] }>()
 }
 h2 {
   margin: 0 0 0.5em -0.04em;
-  font-size: clamp(2.75rem, 5.6vw, 6.5rem);
+  font-size: clamp(3rem, 7.6vw, 8.5rem);
 }
 dl {
   margin-bottom: 1.8em;
@@ -61,7 +61,7 @@ dd {
   }
   h2 {
     margin-bottom: 0.4em;
-    font-size: 2.25rem;
+    font-size: 2.75rem;
   }
   dl {
     margin-bottom: 1.1em;
