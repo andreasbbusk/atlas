@@ -30,8 +30,11 @@ function lean(event: PointerEvent) {
         <a href="https://astrogeology.usgs.gov/search/map/mars_2020_terrain_relative_navigation_ctx_dtm_mosaic"
           >USGS and NASA</a
         >, and the rover is <a href="https://github.com/nasa/NASA-3D-Resources">NASA’s own model</a>. The Milky Way is
-        by <a href="https://svs.gsfc.nasa.gov/4851">NASA’s Scientific Visualization Studio</a>, the planets and the Moon
-        by
+        by <a href="https://svs.gsfc.nasa.gov/4851">NASA’s Scientific Visualization Studio</a>, the Atlantic is one day
+        in 2023 seen from
+        <a href="https://www.earthdata.nasa.gov/engage/open-data-services-software/earthdata-developer-portal/gibs-api"
+          >a NASA and NOAA satellite</a
+        >, the planets and the Moon by
         <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a>
         (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>), scans of sand and rock by
         <a href="https://polyhaven.com/">Poly Haven</a>. Imagined: the ground, clouds and lightning of Venus, the finest
@@ -106,6 +109,10 @@ details {
 }
 .next button {
   pointer-events: auto;
+}
+/* White clouds lie behind it. */
+.next button:not(.main) {
+  background: #0b0b0dd9;
 }
 
 /* A small world goes round the way on. */

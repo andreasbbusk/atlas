@@ -5,7 +5,7 @@ import type { WorldName } from '../story/orbits.ts'
 export const globes: Record<WorldName, [surface: string, ...layers: string[]]> = {
   Mercury: ['mercury.jpg'],
   Venus: ['venus.jpg', 'venus_clouds.jpg'],
-  Earth: ['earth_daymap.jpg', 'moon.webp', 'moon_height.webp'],
+  Earth: ['earth_daymap.jpg', 'moon.webp', 'moon_height.webp', 'earth_near.webp'],
   Mars: ['mars.jpg', 'mars_elevation.png', 'mars_region.webp', 'mars_near.webp'],
   Jupiter: ['jupiter.jpg'],
   Saturn: ['saturn.jpg'],
