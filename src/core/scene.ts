@@ -11,7 +11,7 @@ import {
   shots,
   viewScale,
 } from './journey'
-import { textureCache } from './textures'
+import { textureCache } from '../render/textures'
 
 export type View = {
   position: number

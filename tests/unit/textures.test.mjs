@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { textureCache } from '../../src/core/textures.ts'
+import { textureCache } from '../../src/render/textures.ts'
 
 const settle = () => new Promise((resolve) => setTimeout(resolve))
 
