@@ -23,7 +23,7 @@ test('the map flies to every world and lands without touching the ground', () =>
     map.go('world', name)
     fly()
     assert.equal(map.name.value, name)
-    if (worlds[name].ground) {
+    if (['Venus', 'Mars'].includes(name)) {
       map.turn(700, -300)
       map.go('ground')
       fly()

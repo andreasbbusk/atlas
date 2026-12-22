@@ -12,6 +12,7 @@ import { loadMap } from './maps.ts'
 import { createMars } from './mars.ts'
 import { createPost } from './post.ts'
 import { createQuality } from './quality.ts'
+import { createRings } from './rings.ts'
 import { createSpace } from './space.ts'
 import { HDR, SHADOW } from './targets.ts'
 import { textureCache } from './textures.ts'
@@ -42,7 +43,7 @@ export async function createRenderer(canvas: HTMLCanvasElement, fail: (error: un
       shadow: target(gpu, SHADOW),
     }
     const space = await createSpace(gpu, sampler(gpu, { ...linear, addressModeU: 'repeat' }), LEVELS, maps.get)
-    const grounds: Record<Place, Ground> = { venus: createVenus(kit), mars: createMars(kit) }
+    const grounds: Record<Place, Ground> = { venus: createVenus(kit), mars: createMars(kit), rings: createRings(kit) }
     frame(gpu, (f) => {
       for (const ground of Object.values(grounds)) ground.warm(f, scene)
     })
