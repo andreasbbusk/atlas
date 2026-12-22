@@ -5,12 +5,10 @@ import { wgslVitePlugin } from '@vgpu/wgsl/loader-vite'
 // The scrolling tour is on its way out, so it keeps the shape it has.
 const tour = [
   'src/App.vue',
-  'src/styles.css',
   'src/components/**',
   'src/composables/**',
   'src/core/**',
   'tests/unit/{flight,journey}.test.mjs',
-  'tests/browser/tour.test.mjs',
 ]
 
 export default defineConfig({
