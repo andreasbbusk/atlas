@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { extent as reach } from '../src/core/bodies.ts'
+import { extent as reach } from '../../src/core/bodies.ts'
 import {
   end,
   flight,
   moonAt,
   storyAt,
   viewScale,
-} from '../src/core/journey.ts'
+} from '../../src/core/journey.ts'
 
 test('planet discs, moons and rings stay clear throughout each flight', () => {
   // Bound Saturn by the outer edge of its rings even when the user has tilted it.
