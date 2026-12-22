@@ -1,5 +1,8 @@
 import { hash } from "../lib/noise.wgsl"
 
+// Where the Sun must be, behind it all: that side of the sky is brighter.
+export const GLOW = vec3f(.33,.3,.89);
+
 // Droplets hang still while the camera falls past them, so they draw out into streaks.
 export fn droplets(o: vec3f, d: vec3f, many: f32) -> f32 {
   if (many <= 0. || abs(d.y) > .93) { return 0.; }

@@ -1,0 +1,10 @@
+export const titanium = { paint: [0.32, 0.3, 0.27], rough: 0.36, metal: 0.95, crease: 0.22 }
+export const dark = { paint: [0.16, 0.15, 0.14], rough: 0.5, metal: 0.8, crease: 0.1 }
+export const steel = { paint: [0.55, 0.53, 0.5], rough: 0.28, metal: 0.95 }
+export const cloth = { paint: [0.72, 0.7, 0.64], rough: 0.88, metal: 0, crease: 1 }
+export const white = { paint: [0.74, 0.73, 0.68], rough: 0.5, metal: 0 }
+export const red = { paint: [0.5, 0.03, 0.02], rough: 0.55, metal: 0 }
+export const black = { paint: [0.012, 0.012, 0.012], rough: 0.7, metal: 0 }
+export const glass = { paint: [0.01, 0.01, 0.012], rough: 0.05, metal: 0 }
+export const copper = { paint: [0.5, 0.2, 0.08], rough: 0.42, metal: 0.9 }
+export const skin = { paint: [0.5, 0.48, 0.44], rough: 0.46, metal: 0.55, crease: 0.12 }

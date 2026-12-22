@@ -54,6 +54,18 @@ export function probeAt(time: number) {
       t,
     ),
     dust: t < 44.4 ? 0 : t - 44.4 + 0.001,
+    // Its arm drops onto the ground, in radians, and settles.
+    arm: curve(
+      [
+        [45.9, 0],
+        [46.6, 1.68],
+        [46.85, 1.6],
+        [47.1, 1.68],
+      ],
+      t,
+    ),
+    // It strikes at seven metres a second, rocks on its ring and settles.
+    rock: t < 44.5 ? 0 : 0.11 * Math.exp((44.5 - t) * 2.3) * Math.sin((t - 44.5) * 10),
     flash: flashAt(t),
   }
 }
