@@ -9,7 +9,7 @@ const tour = [
   'src/components/**',
   'src/composables/**',
   'src/core/**',
-  'tests/unit/{flight,journey,textures}.test.mjs',
+  'tests/unit/{flight,journey}.test.mjs',
   'tests/browser/tour.test.mjs',
 ]
 
