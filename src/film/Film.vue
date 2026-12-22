@@ -231,7 +231,7 @@ h1 {
   position: absolute;
   inset: 9.5vh 0 auto;
   text-align: center;
-  font-size: clamp(2rem, 5vw, 6rem);
+  font-size: clamp(3rem, min(8.2vw, 15.5vh), 10rem);
   text-wrap: balance;
   opacity: 0;
   translate: 0 -10px;

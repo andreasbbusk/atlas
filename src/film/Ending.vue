@@ -61,9 +61,10 @@ function lean(event: PointerEvent) {
 .ending > p {
   position: absolute;
   inset: 11vh var(--edge) auto;
-  font-size: clamp(1.75rem, 3.6vw, 4rem);
-  line-height: 1.2;
-  letter-spacing: -0.025em;
+  font-size: clamp(2.25rem, 5.1vw, 6.25rem);
+  font-weight: var(--title);
+  line-height: 1.1;
+  letter-spacing: -0.045em;
   text-wrap: balance;
   text-shadow: var(--shade);
 }

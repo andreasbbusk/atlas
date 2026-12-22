@@ -19,7 +19,7 @@ main {
   text-align: center;
 }
 h1 {
-  font-size: clamp(2rem, 5vw, 4.5rem);
+  font-size: clamp(2.5rem, 6.5vw, 6rem);
   text-wrap: balance;
 }
 p {

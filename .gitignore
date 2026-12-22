@@ -12,6 +12,9 @@ dist
 dist-ssr
 *.local
 
+# Fetched by tools/font.mjs
+public/fonts/satoshi.woff2
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

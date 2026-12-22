@@ -1,13 +1,7 @@
 @font-face {
-  font-family: Anybody;
-  font-weight: 100 900;
-  font-stretch: 50% 150%;
-  src: url('/fonts/anybody-latin.woff2');
-  font-display: swap;
-}
-@font-face {
-  font-family: Onest;
-  src: url('/fonts/onest-latin.woff2');
+  font-family: Satoshi;
+  font-weight: 300 900;
+  src: url('/fonts/satoshi.woff2');
   font-display: swap;
 }
 :root {
@@ -16,12 +10,19 @@
   --paper: #0b1019;
   --shade: 0 0 2px #0007, 0 0 28px #0009;
   --edge: 7vw;
+  --title: 300;
   --out: cubic-bezier(0.16, 0.84, 0.3, 1);
   color-scheme: dark;
   background: #000;
   color: var(--ink);
-  font-family: Onest, sans-serif;
+  font-family: Satoshi, sans-serif;
   -webkit-font-smoothing: antialiased;
+}
+/* Thin strokes need size. */
+@media (aspect-ratio < 1.15) {
+  :root {
+    --title: 400;
+  }
 }
 * {
   box-sizing: border-box;
@@ -35,10 +36,9 @@
 h1,
 h2 {
   font:
-    300 1em / 1 Anybody,
+    var(--title) 1em / 1 Satoshi,
     sans-serif;
-  font-stretch: 150%;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.045em;
 }
 a {
   color: inherit;
@@ -68,7 +68,7 @@ button {
   background: #060a12a6;
   color: #f6f3ec;
   font:
-    400 1.0625rem / 1 Onest,
+    400 1.0625rem / 1 Satoshi,
     sans-serif;
   white-space: nowrap;
   transition:
