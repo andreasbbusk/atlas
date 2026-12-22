@@ -51,7 +51,7 @@ export fn background(params: Params, sky: texture_2d<f32>, linear: sampler, d: v
   var mottled = 1.;
   if (band > .02) { mottled = .35+1.3*fbm(d*34.,4)+.5*(noise(d*420.)-.5); }
   // With no bright world in view the eye opens up, and the stars come out.
-  let adapted = smoothstep(4.2,6.6,log(length(params.camera.eye.xyz)))*(1.-.75*max(params.chart*params.zone,0.));
+  let adapted = smoothstep(4.2,6.6,log(length(params.camera.eye.xyz)))*(1.-.75*max(params.chart,params.zone));
   color = mix(vec3f(1.),color/max(grey,.001),.6)*vec3f(1.05,1.,.93)*band*(.03+.05*band)*mottled*(1.+1.6*adapted)
     +starfield(d,smoothstep(.03,.4,band),params.camera.eye.w)*(1.+1.5*adapted);
   let toSun = -normalize(params.among.xyz);

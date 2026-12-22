@@ -97,6 +97,8 @@ fn clouds(o: vec3f, d: vec3f, jitter: f32, limit: f32) -> Veil {
     seen = exp(-t*.022);
     if (seen < .01) { return Veil(vec3f(0),1.,6e4); }
   }
+  // Sinking out of it, the deck thins towards the horizon first, or its edge would draw a line there.
+  seen *= mix(smoothstep(-.02,.3,d.y),1.,smoothstep(30.,46.,o.y));
   var light = vec3f(0);
   var through = 1.;
   var at = 6e4;
@@ -197,9 +199,9 @@ fn venus(o: vec3f, d: vec3f, jitter: f32, thing: vec4f) -> vec4f {
     // Hot dust creeps over the ground in banks.
     let bank = soft(p.xz*.021-vec2f(params.elapsed*.011,params.elapsed*.004)).r+.4*(soft(p.xz*.09-vec2f(params.elapsed*.03,0.)).g-.45);
     let thick = mix(.030,.019,smoothstep(2.,30.,o.y))*(1.+1.6*smoothstep(.42,.72,bank)*exp(-max(p.y,0.)*.5));
-    color = mix(overcast(vec3f(d.x,max(d.y,.015),d.z),min(o.y,34.)),color,exp(-t*thick));
+    color = mix(overcast(vec3f(d.x,max(d.y,0.),d.z),min(o.y,34.)),color,exp(-t*thick));
   } else if (o.y < 58. && d.y < 0.) {
-    color = mix(color,air(d,min(o.y,34.)),1.-above);
+    color = mix(color,overcast(vec3f(d.x,0.,d.z),min(o.y,34.)),1.-above);
   }
   var far = select(6e4,t,hit);
   var limit = 1e9;

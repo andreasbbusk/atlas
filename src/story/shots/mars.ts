@@ -38,8 +38,8 @@ export const mars: Shot = {
     ]),
     // Out over the night side, with Saturn ahead.
     orbit('Mars', [
-      [100, 138, 9, 3.2, 0.42],
-      [102, 140, 8, 3.8, 0.42],
+      [100, 128, 9, 3.2, 0.42],
+      [102, 130, 8, 3.8, 0.42],
     ]),
   ],
   lines: [

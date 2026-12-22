@@ -64,7 +64,7 @@ export function onGround(camera: Pick<Camera, 'eye' | 'right' | 'up' | 'forward'
 }
 
 // How much of the picture belongs to the ground: it takes over at a certain height.
-const REACH: Record<Place, [number, number]> = { venus: [130, 460], mars: [700, 2600], rings: [160, 900] }
+const REACH: Record<Place, [number, number]> = { venus: [240, 900], mars: [700, 2600], rings: [160, 900] }
 export function coverOf(camera: Camera, place?: Place) {
   if (!place) return 0
   const [low, high] = REACH[place]

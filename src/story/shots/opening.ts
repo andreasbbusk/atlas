@@ -30,10 +30,10 @@ export const opening: Shot = {
   lines: [
     [5, 9.4, 'Earth is the only planet we know of with oceans on its surface.'],
     [15.6, 20.6, 'The Moon gets the same sunlight. But it has no air, and no oceans.'],
-    [21.2, 25.8, 'Closer to the Sun, our oceans would boil. Farther out, they would freeze.'],
-    [27.2, 30.8, 'This green band is the Goldilocks zone.'],
-    [31.7, 36.6, 'Venus and Mars are right next door. Long ago, both may have had oceans too.'],
-    [37.4, 41.3, 'Today they are dry. What went wrong?'],
+    [25.2, 29.5, 'Closer to the Sun, our oceans would boil. Farther out, they would freeze.'],
+    [30, 32.9, 'This green band is the Goldilocks zone.'],
+    [33.4, 37.6, 'Venus and Mars are right next door. Long ago, both may have had oceans too.'],
+    [38, 41.3, 'Today they are dry. What went wrong?'],
   ],
   fx: {
     chart: [

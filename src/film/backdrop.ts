@@ -10,7 +10,7 @@ export function backdropAt(time: number) {
     icy: down && ground === 'rings',
     hot: ground === 'venus' && height < 14,
     // Down on a world, and low over the Earth, the words move up into its sky.
-    grounded: height < (ground === 'mars' ? 3 : 90) || since('home', time) > 8,
+    grounded: (down && ground === 'mars') || height < 90 || since('home', time) > 8,
     // Dark words over bright cloud, light words everywhere else.
     bright: ground === 'venus' && height >= 14 && height < 64,
   }
