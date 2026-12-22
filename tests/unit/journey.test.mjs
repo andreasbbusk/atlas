@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { id } from '../src/core/bodies.ts'
+import { id } from '../../src/core/bodies.ts'
 import {
   at,
   effectsAt,
@@ -12,7 +12,7 @@ import {
   slug,
   still,
   storyAt,
-} from '../src/core/journey.ts'
+} from '../../src/core/journey.ts'
 
 test('chapter links keep their published fragments', () => {
   assert.deepEqual(shots.map((_, i) => slug(i)), [

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { after, before, test } from 'node:test'
 import { chromium } from 'playwright'
 import { preview } from 'vite-plus'
-import { QUEUE, STEP, at, end, passages, shots } from '../src/core/journey.ts'
+import { QUEUE, STEP, at, end, passages, shots } from '../../src/core/journey.ts'
 
 // Scroll step of a shot's first passage, plus any later passages sharing its camera.
 const step = (shot, extra = 0) =>

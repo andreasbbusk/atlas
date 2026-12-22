@@ -15,19 +15,19 @@ To preview the production build, run `npm run build` followed by `npm run previe
 
 ## Explore
 
-| Input | Action |
-| --- | --- |
-| Mouse wheel or trackpad | Scroll continuously through the story |
-| Arrow keys | Step through the story |
-| Home / End | Jump to the opening or closing scene |
-| Select a close-up in the text, tap a world or press F | Open the observation that matches the current passage |
-| Explore button or double-click | Open the featured world |
-| Numbered views in Explore | Choose one of three observations per world. Select it again to restore the camera and lighting |
-| Zoom | Magnify the view up to 3×, including still images |
-| Sunlight or Solar eclipse | Change the phase of a world or move the Moon across the Sun in the live renderer |
-| Escape | Return to the story |
-| Drag a planet or moon | Rotate it in the live renderer. Use focus mode during the two Earth sequences |
-| Pause button | Pause rotation, solar flares and star drift |
+| Input                                                 | Action                                                                                         |
+| ----------------------------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Mouse wheel or trackpad                               | Scroll continuously through the story                                                          |
+| Arrow keys                                            | Step through the story                                                                         |
+| Home / End                                            | Jump to the opening or closing scene                                                           |
+| Select a close-up in the text, tap a world or press F | Open the observation that matches the current passage                                          |
+| Explore button or double-click                        | Open the featured world                                                                        |
+| Numbered views in Explore                             | Choose one of three observations per world. Select it again to restore the camera and lighting |
+| Zoom                                                  | Magnify the view up to 3×, including still images                                              |
+| Sunlight or Solar eclipse                             | Change the phase of a world or move the Moon across the Sun in the live renderer               |
+| Escape                                                | Return to the story                                                                            |
+| Drag a planet or moon                                 | Rotate it in the live renderer. Use focus mode during the two Earth sequences                  |
+| Pause button                                          | Pause rotation, solar flares and star drift                                                    |
 
 Each of the 11 worlds has three [guided views](src/core/observations.ts). Compare Venus before and after the radar reveal, follow the Nile after dark or tilt Saturn’s rings by dragging vertically. The 33 WebP files in `public/views/inspect` are square captures of the same shader at 1×. Browsers without WebGPU load the selected still and apply the view’s zoom.
 
