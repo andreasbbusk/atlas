@@ -100,8 +100,12 @@ fn shade(id: i32, n: vec3f, f: Frame, lon: f32, d: vec3f, t: f32, height: f32) -
     let here = fbm(q+warp,5);
     albedo *= 1.+cells*((here-.47)*.32+clamp((here-fbm(q+step+warp,5))*.75,-.16,.16));
   }
+  if (id == 2) {
+    // Take on the paler, softer look the clouds have from just above them.
+    albedo = mix(albedo,vec3f(1.42,1.25,.92),.75*(1.-smoothstep(.12,.9,height)));
+  }
   if (id == 4) {
-    albedo = mix(vec3f(dot(albedo,vec3f(.4,.45,.15))),albedo,.52)*vec3f(1.31,1.13,.82);
+    albedo = mix(vec3f(dot(albedo,vec3f(.4,.45,.15))),albedo,.52)*vec3f(1.30,1.09,.66);
     // Close in, take on the colours the crater has from the ground, through the same dust.
     let photo = .44*inset(region,st,24.,footprint).x*inset(nearby,st,4.,footprint).x;
     let dust = mix(vec3f(.085,.05,.036),vec3f(.58,.315,.175),smoothstep(.05,.92,photo));

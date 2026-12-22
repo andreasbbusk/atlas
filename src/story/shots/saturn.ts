@@ -6,7 +6,7 @@ import { worlds } from '../worlds.ts'
 export const saturn: Shot = {
   ...worlds.Saturn,
   id: 'saturn',
-  dur: 61,
+  dur: 58.6,
   title: 'Saturn',
   card: true,
   moves: [

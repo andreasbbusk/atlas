@@ -26,7 +26,8 @@ fn piece(cell: vec3f, size: f32) -> Piece {
   let level = abs((cell.y+.5)*size-lift(size).y);
   // The ring is only a few pieces thick.
   if (h.x > .46*exp(-level*level*.10)) { return Piece(vec3f(0.),0.,k); }
-  let r = size*(.045+.33*k.x*k.x*k.x*k.x);
+  // From afar they shrink to dust in the sheet.
+  let r = size*(.045+.33*k.x*k.x*k.x*k.x)*smoothstep(.02,.45,params.cover);
   let slow = params.elapsed*(.1+.2*k.y);
   let at = (cell+.5+(h.yzx-.5)*2.*(.46-r/size)+.03*vec3f(sin(slow+k.z*6.),cos(slow*.8+k.x*6.),sin(slow*.7+k.y*6.)))*size;
   // Nothing hits the camera.
@@ -180,5 +181,5 @@ fn walk(from_eye: vec3f, d: vec3f, size: f32, to: f32, steps: i32, rough: bool) 
   let snow = dirt*(vec3f(1.,.95,.87)*((key*.9+.10*max(dot(m,sun)+.35,0.))*open)+vec3f(.15,.112,.07)*planet+vec3f(.012,.017,.027))+glow*open*.42+spark*open;
   var color = mix(clear,snow,frost)+air;
   color = mix(color,behind.rgb+air,smoothstep(FAR*.3,FAR*.95,hit.t));
-  return vec4f(mix(behind.rgb,color,params.cover*smoothstep(0.,.3,params.cover)),hit.t);
+  return vec4f(mix(behind.rgb,color,smoothstep(0.,.08,params.cover)),hit.t);
 }

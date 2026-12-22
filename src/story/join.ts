@@ -1,4 +1,4 @@
-import { type Vec, clamp, cross, dot, mix, polar, rad, unit } from './math.ts'
+import { type Vec, clamp, cross, dot, ease, mix, polar, rad, unit } from './math.ts'
 import { orbits } from './orbits.ts'
 import { type Pose, from, pose } from './pose.ts'
 import type { Move } from './moves.ts'
@@ -59,7 +59,13 @@ export function between(a: Pose, b: Pose, spot: Vec, e: number, how: { ground?: 
   const away = Math.exp(lerp(Math.log(la), Math.log(lb), path))
   // Low over the ground it goes nearly straight in and out. The way round is flown high up.
   const high = (d: number) => d ** 0.35 / (d ** 0.35 + 1)
-  const round = how.ground ? (high(away) - high(la)) / (high(lb) - high(la)) : path
+  // Between worlds it comes round early, far from both. The next one is then met head on, and nothing
+  // behind it swings across the picture.
+  const round = how.ground
+    ? (high(away) - high(la)) / (high(lb) - high(la))
+    : how.left
+      ? lerp(path, ease(flown), 0.3)
+      : path
   const dir = how.ground ? slerp(unit(offA), unit(offB), round) : swing(unit(offA), unit(offB), round)
   const seen = (p: Pose, off: Vec) => unit([-dot(off, p.right), -dot(off, p.up), -dot(off, p.forward)])
   // Close to a world the camera first turns to it, or it would shrink away outside the picture.

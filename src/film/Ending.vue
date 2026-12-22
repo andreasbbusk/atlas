@@ -170,9 +170,9 @@ summary::-webkit-details-marker {
 }
 details p {
   position: absolute;
-  bottom: 100%;
+  bottom: calc(100% + 5vh + 24px);
   z-index: 1;
-  width: calc(43vw - 7.5rem);
+  width: min(40rem, 60vw);
   padding: 1.1em 1.3em;
   border-radius: 12px;
   background: #0b0b0d;
@@ -185,6 +185,7 @@ details p {
     flex-direction: column;
   }
   details p {
+    bottom: 100%;
     width: 86vw;
   }
 }
