@@ -1,8 +1,9 @@
 import { Camera, dither, through } from "../lib/camera.wgsl"
 import { receive } from "../lib/shadow.wgsl"
-import { dust, sky } from "./air.wgsl"
-import { puffs, whirl } from "./dust.wgsl"
+import { dust, sky, young } from "./air.wgsl"
+import { puffs } from "./dust.wgsl"
 import { beneath, beside, reached } from "./route.wgsl"
+import { noise } from "../lib/noise.wgsl"
 import { SUN } from "./sun.wgsl"
 
 // Jezero crater on Mars, from the maps NASA and USGS made to land there. One unit is a hundred
@@ -12,11 +13,11 @@ struct Params {
   camera: Camera,
   elapsed: f32,
   water: f32, // height of the lake
+  air: f32, // how much of its first air is back
   cover: f32, // how much of the picture is the ground's
   rover: vec4f, // where it is, reach of its shadow map
   route: vec4f, // where it stops, x and z, and its heading there as a unit vector
   field: vec4f, // centre of the wide shadow map, and its reach
-  devil: vec4f, // where a whirlwind stands, and how much of it
   act: f32, // dust off the wheels
 }
 @group(0) @binding(0) var<uniform> params: Params;
@@ -158,7 +159,7 @@ fn ground(p: vec3f, d: vec3f, t: f32) -> Ground {
   let n = normalize(vec3f(-slope.x,1.,-slope.y));
   // The photographs carry their own shadows, so the light only leans on them.
   let sun = max(dot(n,SUN),0.);
-  let color = tone_of(photo)*(vec3f(1.75,1.6,1.42)*sun*mix(.5,1.,shut)+vec3f(.30,.215,.155)*(.6+.4*n.y)*shut);
+  let color = tone_of(photo)*(mix(vec3f(1.75,1.6,1.42),vec3f(1.72,1.68,1.62),young)*sun*mix(.5,1.,shut)+mix(vec3f(.30,.215,.155),vec3f(.24,.29,.37),young)*(.6+.4*n.y)*shut);
   return Ground(color,here.x);
 }
 
@@ -196,6 +197,7 @@ fn trace(o: vec3f, d: vec3f, first: f32, steps: i32, reach: f32) -> f32 {
 @fragment fn fs_main(@location(0) uv: vec2f, @builtin(position) pixel: vec4f) -> @location(0) vec4f {
   let d = through(params.camera,uv);
   let o = params.camera.eye.xyz;
+  young = params.air;
   let reach = 330.+o.y*9.;
   let jitter = dither(params.camera,pixel.xy);
   var color = sky(d,o.y);
@@ -254,13 +256,21 @@ fn trace(o: vec3f, d: vec3f, first: f32, steps: i32, reach: f32) -> f32 {
     let half = normalize(SUN-d);
     let tilt = half.xz/half.y-n.xz/n.y;
     let sparkle = .25+1.5*pow(max(a.r*30.+b.g*22.+.5,0.),2.)*calm+.75*(1.-calm);
-    let glint = exp(-dot(tilt,tilt)/.016)*1.5*sparkle;
+    // From far off single waves are too small to see, but wind still draws streaks of rough and calm water.
+    let px = flat*params.camera.eye.w;
+    let q = vec2f(.8*p.x-.6*p.z,(.6*p.x+.8*p.z)*.35);
+    let wind = .15+1.7*smoothstep(.30,.75,noise(vec3f(q*.22,drift*6.))*.6+noise(vec3f(q*1.1,drift*14.))*.4);
+    let flecks = pow(noise(vec3f(p.xz/max(px*2.2,.02),params.elapsed*.9)),4.)*7.;
+    let glint = (exp(-dot(tilt,tilt)/.0035)*7.+exp(-dot(tilt,tilt)/.018)*2.6)*sparkle*wind*mix(flecks,1.,.25);
     // River silt keeps the shallows brown. The deep water turns dark and green.
     let deep = max(params.water-bottom,0.);
-    let silt = mix(vec3f(.115,.085,.045),vec3f(.018,.055,.06),smoothstep(.0,1.35,deep));
+    let silt = mix(vec3f(.13,.115,.070),vec3f(.006,.040,.072),smoothstep(.0,.75,deep));
     let seen = exp(-vec3f(5.5,3.4,3.)*(through*.35+deep));
     let fresnel = .02+.98*pow(1.-max(dot(n,-d),0.),5.);
     color = mix(color*seen+silt*(1.-seen),mirror+vec3f(1.,.93,.82)*glint,clamp(fresnel,0.,1.));
+    // Its edge breaks white while it comes in, and hardly at all once it lies still.
+    let front = smoothstep(.075,.0,deep+.05*(soft(p.xz*.35+drift).b-.45))*smoothstep(.25,.6,soft(p.xz*1.7-drift).r);
+    color = mix(color,vec3f(.78,.80,.80),front*(.12+.75*clamp(4.*params.air*(1.-params.air),0.,1.)));
     t = flat;
   }
   let thing = textureLoad(machine,vec2i(pixel.xy),0);
@@ -276,11 +286,10 @@ fn trace(o: vec3f, d: vec3f, first: f32, steps: i32, reach: f32) -> f32 {
   if (t > 0.) { 
     // Standing on the ground, what lies far below the horizon keeps a little of its own colour.
     let low = (1.-smoothstep(-.012,.004,d.y))*(1.-smoothstep(.3,3.,o.y));
-    color = mix(sky(vec3f(d.x,max(d.y,.01),d.z),0.)*mix(vec3f(.92,.9,.88),vec3f(.66,.60,.55),low),color,dust(o.y,d.y,t));
+    color = mix(sky(vec3f(d.x,max(d.y,.01),d.z),0.)*mix(mix(vec3f(.92,.9,.88),vec3f(1.),min(young*4.,1.)),vec3f(.66,.60,.55),low),color,dust(o.y,d.y,t)*(1.-min(young*4.,1.)*smoothstep(reach*.35,reach*.92,t)));
   }
   let clear = select(1e4,t,t > 0.);
   let lit = vec3f(.80,.53,.33)*(.75+.7*pow(max(dot(d,SUN),0.),3.));
-  color = mix(color,lit*1.04,whirl(vec3f(params.devil.x,land(params.devil.xz).x,params.devil.z),params.devil.w,params.elapsed,o,d,clear,jitter)*.85);
   color = mix(color,lit,puffs(params.rover.xyz,params.route,params.act,params.elapsed,o,d,clear)*.8);
   let above = textureLoad(under,vec2i(pixel.xy),0).rgb;
   return vec4f(mix(above,max(color,vec3f(0.)),params.cover),select(select(6e4,t,t > 0.),-t,shown));

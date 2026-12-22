@@ -1,4 +1,4 @@
-import { coverAt, groundAt, shotAt, shots } from '../story/timeline.ts'
+import { coverAt, groundAt, shotAt, shots, since } from '../story/timeline.ts'
 
 // How words stand on the picture behind them.
 export function backdropAt(time: number) {
@@ -7,9 +7,11 @@ export function backdropAt(time: number) {
   const height = down ? groundAt(time).eye[1] : Infinity
   return {
     dusty: down && ground === 'mars',
-    // Down on a world the words move up into its sky.
-    grounded: height < (ground === 'mars' ? 3 : 90),
+    icy: down && ground === 'rings',
+    hot: ground === 'venus' && height < 14,
+    // Down on a world, and low over the Earth, the words move up into its sky.
+    grounded: height < (ground === 'mars' ? 3 : 90) || since('home', time) > 8,
     // Dark words over bright cloud, light words everywhere else.
-    bright: ground === 'venus' && height > 4.2 && height < 64,
+    bright: ground === 'venus' && height >= 14 && height < 64,
   }
 }

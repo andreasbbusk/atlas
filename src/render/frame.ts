@@ -16,11 +16,8 @@ export type Frame = {
   elapsed: number
   chart: number
   zone: number
-  age: number
   // How brightly each world shines as a point of light.
   glow: Partial<Record<WorldName, number>>
-  // A distance from the Sun the viewer points at, how clearly to show it, and what water does there.
-  touch?: [number, number, number]
   // How far the viewer has turned the rover's head, and where on the rock the laser aims.
   glance?: number
   aim?: [number, number]

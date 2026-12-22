@@ -28,22 +28,15 @@ export fn chart(params: Params, d: vec3f) -> vec3f {
   let turn = atan2(p.x,p.y);
   let streaks = (.35+1.3*fbm(vec3f(cos(turn+r*1.4)*r*1.7,sin(turn+r*1.4)*r*1.7,r*3.),5))*(.7+.6*noise(vec3f(r*31.,cos(turn)*2.,sin(turn)*2.)));
   let edge = .16*(fbm(vec3f(p*3.1,2.),3)-.44);
-  // As the Sun grows brighter the whole zone moves outward.
-  let place = (r+edge*(1.-.6*params.zone))/(1.+.3*params.age);
+  let place = r+edge*(1.-.6*params.zone);
   let hot = 1.-smoothstep(mix(.68,.80,params.zone),mix(1.06,.94,params.zone),place);
   let cold = smoothstep(1.40,2.0,place);
-  let level = streaks*(exp(-r*.55)/(r+.22)+.05)*(1.-smoothstep(5.,9.,r))*(1.+.35*params.age);
+  let level = streaks*(exp(-r*.55)/(r+.22)+.05)*(1.-smoothstep(5.,9.,r));
   let hue = mix(mix(vec3f(.12,.36,.36),vec3f(.60,.36,.18),hot),vec3f(.13,.19,.31),cold);
   let lit = mix(.10,mix(.42,.10,max(hot,cold)),params.zone);
   // Seen from inside, the dust has no edge.
   let above = smoothstep(.02,.5,abs(params.among.y));
   sum += hue*level*lit*max(params.chart,params.zone)*above;
-  // Where the viewer points: everything as far from the Sun as that.
-  if (params.touch.y > 0.) {
-    let off = (r-params.touch.x)/grain;
-    let tint = mix(mix(vec3f(1.,.56,.24),vec3f(.42,1.,.82),min(params.touch.z,1.)),vec3f(.55,.76,1.),max(params.touch.z-1.,0.));
-    sum += tint*(exp(-off*off*.6)*.85+exp(-abs(off)*.09)*.10)*params.touch.y;
-  }
   // The asteroid belt: a scatter of grains.
   if (r > 2.05 && r < 3.45) {
     let cell = floor(p/.035);

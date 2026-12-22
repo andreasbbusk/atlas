@@ -6,7 +6,6 @@ export type Effect =
   | 'lake' // Water back in Jezero crater.
   | 'chart' // The orbits, drawn as lines.
   | 'zone' // The Goldilocks zone, lit.
-  | 'age' // How far the zone has moved out as the Sun grew brighter.
   | 'shake' // How hard the camera is thrown about, in radians.
 
 // What the viewer does. The story waits at this second for a press, and then plays on by itself.

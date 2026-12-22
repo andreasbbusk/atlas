@@ -10,9 +10,6 @@ export function createPlayer() {
   // The picture is dark while it cuts to another moment.
   const jumping = ref(false)
   const act = shallowRef<(typeof acts)[number]>()
-  // How full the ring is.
-  const charge = ref(0)
-  const fired = ref(false)
   // Tests and stills hold a moment.
   let held = false
   let next = 0 // the first act still to come
@@ -20,7 +17,9 @@ export function createPlayer() {
   let cuts = 0
 
   function fire() {
-    if (act.value) fired.value = true
+    if (!act.value) return
+    act.value = undefined
+    next++
   }
   function step(delta: number) {
     if (held || still.value) return
@@ -28,28 +27,19 @@ export function createPlayer() {
       // The prompt is up a moment before the picture has come to rest.
       rate *= Math.exp(-delta * 5)
       time.value = Math.min(act.value.at, time.value + delta * rate)
-      // One press is enough. The ring closes in under a second and the story goes on.
-      if (!fired.value) return
-      charge.value = Math.min(1, charge.value + delta / 0.88)
-      if (charge.value < 1) return
-      act.value = undefined
-      fired.value = false
-      next++
       return
     }
     rate += (1 - rate) * (1 - Math.exp(-delta * 5))
     time.value = Math.min(length, time.value + delta * rate)
     const coming = acts[next]
     if (!coming || time.value < coming.at - 0.25) return
-    charge.value = 0
     act.value = coming
   }
   // Cuts to a moment.
   function set(to: number) {
     held = false
     act.value = undefined
-    fired.value = false
-    rate = charge.value = 0
+    rate = 0
     time.value = Math.max(0, Math.min(length, to))
     const coming = acts.findIndex((a) => a.at >= time.value - 0.005)
     next = coming < 0 ? acts.length : coming
@@ -76,7 +66,6 @@ export function createPlayer() {
     still,
     jumping,
     act,
-    charge,
     fire,
     step,
     jump,
@@ -87,8 +76,8 @@ export function createPlayer() {
       held = true
     },
     // Waiting for a press, and for the picture to come to rest.
-    waits: computed(() => !!act.value && !fired.value),
-    rests: () => (!!act.value && !fired.value && rate < 0.1) || time.value >= length - 0.01,
+    waits: computed(() => !!act.value),
+    rests: () => (!!act.value && rate < 0.1) || time.value >= length - 0.01,
     // To the act or world before or after this one.
     skip(way: 1 | -1) {
       const now = time.value

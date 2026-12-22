@@ -3,7 +3,16 @@ import { preview } from 'vite-plus'
 
 // Frame times at the heaviest moments of the film, on a large, sharp screen. Run it alone, with
 // nothing else on the graphics card, before and after a change to a shader.
-const moments = { moon: 19, orbits: 37, clouds: 77, 'ground of Venus': 88, rover: 233, laser: 258 }
+const moments = {
+  Earth: 1,
+  moon: 15.5,
+  clouds: 64,
+  'ground of Venus': 97,
+  lake: 160,
+  laser: 194.5,
+  ice: 262,
+  'past Saturn': 285.8,
+}
 
 const server = await preview({ preview: { host: '127.0.0.1', port: 0 } })
 const browser = await chromium.launch({ channel: 'chrome' })

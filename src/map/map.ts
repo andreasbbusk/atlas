@@ -18,12 +18,12 @@ type Place = { level: Level; name: WorldName; pose: () => Pose }
 // The moment of the story whose machines stand on the ground, and how close the camera may come.
 const scenes: Partial<Record<WorldName, { time: number; view: View; reach: [number, number] }>> = {
   Venus: {
-    time: startOf('venus') + 82,
+    time: startOf('venus') + 59.5,
     view: { az: 132, el: 14, away: Math.log(7) },
     reach: [Math.log(5.6), Math.log(16)],
   },
   Mars: {
-    time: startOf('mars') + 90,
+    time: startOf('mars') + 61,
     view: { az: 205, el: 9, away: Math.log(0.06) },
     reach: [Math.log(0.045), Math.log(0.2)],
   },
@@ -63,8 +63,8 @@ export function createMap() {
         : level === 'world'
           ? around(name, v.az, v.el, Math.exp(v.away), 34, 0.42)
           : name === 'Venus'
-            ? probeFrom(82, v.az, v.el, Math.exp(v.away))
-            : valleyFrom(90, v.az, v.el, Math.exp(v.away), 5, 0)
+            ? probeFrom(59.5, v.az, v.el, Math.exp(v.away))
+            : valleyFrom(61, v.az, v.el, Math.exp(v.away), 5, 0)
     return { level, name, pose }
   }
   const set = (level: Level, view: View) => Object.assign(goal[level], view)
@@ -169,7 +169,6 @@ export function createMap() {
         spun: (world.spin ?? 0) * clock,
         chart,
         zone: chart,
-        age: 0,
         glow: Object.fromEntries(names.map((n) => [n, 0.5 + 0.7 * chart])) as Record<WorldName, number>,
       }
     },

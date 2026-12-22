@@ -11,7 +11,7 @@ test('what is on screen matches the words', () => {
   assert.equal(probeAt(lineWith('Fifty-five').to).loose, 0)
   assert(probeAt(middle('parachute')).loose > 0)
   assert(probeAt(middle('On the ground')).at[1] < 0.5)
-  const [rover, later] = [roverAt(lineWith('driven').from), roverAt(lineWith('driven').to)]
+  const [rover, later] = [roverAt(lineWith('size of a car').from), roverAt(lineWith('size of a car').to)]
   assert(later.gone > rover.gone)
   // It has stopped, a few metres from the rock at the origin.
   const { at } = roverAt(lineWith('found this rock').from)
@@ -29,6 +29,11 @@ test('acts come in order', () => {
     stops,
     stops.toSorted((a, b) => a - b),
   )
+})
+
+test('the viewer is never left watching for long', () => {
+  const at = [...acts.map((a) => a.at), length]
+  for (let i = 1; i < at.length; i++) assert(at[i] - at[i - 1] < 43, `${at[i - 1]} to ${at[i]}`)
 })
 
 test('lines fit inside their shots and leave time to read', () => {

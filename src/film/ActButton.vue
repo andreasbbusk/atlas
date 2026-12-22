@@ -1,38 +1,29 @@
 <script setup lang="ts">
 import type { Act } from '../story/shots/shot.ts'
-import Ring from './Ring.vue'
 
-// What to do, always in the same place, and the same ring where the hand is.
-defineProps<{ act?: Act; charge: number; finger: { x: number; y: number; at?: number } }>()
+// What to do, always in the same place, and a ring that spreads from where the hand pressed.
+defineProps<{ act?: Act; finger: { x: number; y: number; at?: number } }>()
 defineEmits<{ fire: [] }>()
 </script>
 
 <template>
   <Transition name="act">
     <!-- A press with the hand is the whole screen's. This one is for keys, screen readers and switches. -->
-    <button
-      v-if="act"
-      :key="act.at"
-      class="act control main"
-      :class="{ pressed: charge }"
-      @click="$event.detail || $emit('fire')"
-    >
+    <button v-if="act" :key="act.at" class="act control main" @click="$event.detail || $emit('fire')">
       <svg viewBox="-14 -14 28 28" aria-hidden="true">
-        <Ring :r="12" :full="charge" />
+        <circle class="rim" r="12" />
         <circle class="dot" r="5" />
       </svg>
-      <span>{{ act.say }}</span>
+      {{ act.say }}
     </button>
   </Transition>
-  <svg
+  <i
+    v-if="finger.at !== undefined"
+    :key="finger.at"
     class="finger"
-    :class="{ shown: act && finger.at === act.at }"
-    viewBox="-50 -50 100 100"
     aria-hidden="true"
     :style="{ left: `${finger.x}px`, top: `${finger.y}px` }"
-  >
-    <Ring :r="46" :full="charge" />
-  </svg>
+  />
 </template>
 
 <style scoped>
@@ -51,14 +42,15 @@ defineEmits<{ fire: [] }>()
   stroke-width: 1.8;
   overflow: visible;
 }
+.rim {
+  fill: none;
+  stroke: currentColor;
+  opacity: 0.35;
+}
 .dot {
   fill: currentColor;
   transition: scale 0.3s var(--out);
   animation: beckon 2.4s ease-in-out infinite;
-}
-.pressed .dot {
-  scale: 1.5;
-  animation: none;
 }
 @keyframes beckon {
   50% {
@@ -87,21 +79,20 @@ defineEmits<{ fire: [] }>()
 .finger {
   position: absolute;
   z-index: 2;
-  width: 96px;
-  height: 96px;
+  width: 120px;
+  height: 120px;
   translate: -50% -50%;
-  color: #fff;
-  stroke-width: 2.5;
+  border: 1.5px solid #fff;
+  border-radius: 50%;
   opacity: 0;
-  scale: 0.5;
   pointer-events: none;
-  transition:
-    opacity 0.25s,
-    scale 0.45s var(--out);
+  animation: spread 0.7s var(--out);
 }
-.finger.shown {
-  opacity: 1;
-  scale: 1;
+@keyframes spread {
+  from {
+    opacity: 0.9;
+    scale: 0.15;
+  }
 }
 @media (aspect-ratio < 1.15) {
   .act.control {

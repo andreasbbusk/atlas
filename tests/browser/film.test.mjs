@@ -40,13 +40,25 @@ for (const [say, how] of [
     assert((await now(page)) > stop + 0.8)
   })
 
+test('the picture taken on Venus becomes a print', async (t) => {
+  const page = await openFilm(t)
+  await at(page, act('Take a picture').at - 0.5)
+  await page.getByRole('button', { name: 'Take a picture' }).click()
+  await page.getByText('Venus, 1 March 1982').waitFor()
+  const [red, , blue] = await page.locator('figure canvas').evaluate((print) => {
+    const { data } = print.getContext('2d').getImageData(print.width / 2, 20, 1, 1)
+    return [...data]
+  })
+  assert(red > 90 && red > blue * 1.5, `not the orange sky: ${red}, ${blue}`)
+})
+
 test('pausing holds the story, and arrows step through it', async (t) => {
   const page = await openFilm(t)
-  await at(page, 70)
+  await at(page, 66)
   await page.waitForTimeout(700)
   await page.getByRole('button', { name: 'Pause motion' }).click()
   const a = await now(page)
-  assert(a > 70.1)
+  assert(a > 66.1)
   await page.waitForTimeout(500)
   await near(page, a, 0.02)
   await page.getByRole('button', { name: 'Resume motion' }).click()
@@ -59,26 +71,13 @@ test('pausing holds the story, and arrows step through it', async (t) => {
   assert((await now(page)) < a)
 })
 
-test('pointing at the orbits tells what water would do there', async (t) => {
-  const page = await openFilm(t)
-  await at(page, lines.find((l) => l.text.includes('green band')).from + 1)
-  const { width, height } = page.viewportSize()
-  for (const [x, y, text] of [
-    [0.71, 0.46, 'Water boils away'],
-    [0.71, 0.75, 'Water stays liquid'],
-    [0.6, 0.2, 'Water freezes'],
-  ]) {
-    await page.mouse.move(width * x, height * y, { steps: 4 })
-    await page.locator('.tip', { hasText: text }).waitFor()
-  }
-})
-
 test('one press anywhere finds Earth from Saturn', async (t) => {
   const page = await openFilm(t)
   await at(page, act('Find Earth').at - 0.3)
   await page.getByRole('button', { name: 'Find Earth' }).waitFor()
   await page.mouse.click(60, 60)
-  await page.locator('.mark').waitFor()
+  // Out of the ice and round behind Saturn first.
+  await page.locator('.mark').waitFor({ timeout: 18000 })
   await page.locator('.labels').getByText('Earth', { exact: true }).waitFor()
 })
 

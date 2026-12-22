@@ -10,6 +10,7 @@ import {
   groundAt,
   length,
   pointed,
+  shotAt,
   shots,
   startOf,
   starts,
@@ -18,7 +19,7 @@ import { worlds } from '../../src/story/worlds.ts'
 
 test('Earth stands clear of Saturn and its rings, and Saturn hides the Sun', () => {
   const { axis } = worlds.Saturn
-  for (let t = pointed; t < pointed + 10; t += 0.5) {
+  for (let t = pointed; t < pointed + 9; t += 0.5) {
     const { eye, among } = cameraAt(t)
     const towards = (at) => {
       const to = at.map((v, k) => v - among[k])
@@ -45,20 +46,23 @@ test('the story ends on the frame it began with', () => {
 test('the world the story leaves or meets never drops out of the picture', () => {
   // Between two worlds the camera is far out, where both are points among the orbits.
   for (let t = 4; t < length - 14; t += 0.1) {
-    // Home from Saturn it is Earth that stays in sight.
-    if (coverAt(t) || (t > starts[3] + 47 && t < starts[4])) continue
-    const { eye, right, up, forward, fov } = cameraAt(t)
-    const depth = -dot(eye, forward)
-    const [x, y] = [right, up].map((axis) => Math.abs(dot(eye, axis)) / depth / Math.tan(fov / 2))
+    if (coverAt(t)) continue
+    const { eye, among, right, up, forward, fov } = cameraAt(t)
     // Diving in and climbing out fills the picture with it instead.
     if (Math.hypot(...eye) < 4) continue
-    assert(depth > 0 && x < 1.75 && y < 1, `gone at ${t.toFixed(1)}: ${x.toFixed(2)} ${y.toFixed(2)}`)
+    const i = shotAt(t)
+    const shown = shots.slice(Math.max(0, i - 1), i + 2).some(({ name }) => {
+      const to = orbits[name].at.map((v, k) => v - among[k])
+      const [x, y] = [right, up].map((axis) => Math.abs(dot(to, axis)) / dot(to, forward) / Math.tan(fov / 2))
+      return dot(to, forward) > 0 && x < 1.75 && y < 1
+    })
+    assert(shown, `gone at ${t.toFixed(1)}`)
   }
 })
 
 test('looking around keeps the subject in the middle', () => {
-  for (const t of [8, starts[1] + 80, starts[2] + 76, starts[2] + 100, starts[3] + 20]) {
-    const [plain, leaned] = [cameraAt(t), cameraAt(t, undefined, { yaw: 0.1, pitch: 0.04, press: 0, beat: t })]
+  for (const t of [8, starts[1] + 60, starts[2] + 60, starts[2] + 82, starts[3] + 15]) {
+    const [plain, leaned] = [cameraAt(t), cameraAt(t, undefined, { yaw: 0.1, pitch: 0.04, beat: t })]
     const to = (c) => {
       // The spot in the middle of the plain picture, seen from both.
       const away = coverAt(t) ? undefined : Math.hypot(...plain.eye)

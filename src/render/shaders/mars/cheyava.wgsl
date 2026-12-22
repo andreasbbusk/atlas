@@ -20,9 +20,9 @@ export fn found(q: vec2f) -> vec3f {
     let bent = away+.34*(noise(vec3f(g*2.1,h.z*9.))-.5)+rough;
     spot = min(spot,bent/mix(.05,.46,h.z*h.z));
   }
-  let pale = smoothstep(.80,.55,spot)*patchy;
-  let ring = smoothstep(.62,.86,spot)*smoothstep(1.42,1.06,spot)*patchy;
-  body = mix(body,vec3f(.60,.37,.24),pale*.7)*(1.-.55*ring);
+  let pale = smoothstep(.72,.50,spot)*patchy;
+  let ring = smoothstep(.55,.80,spot)*smoothstep(1.55,1.05,spot)*patchy;
+  body = mix(body,vec3f(.60,.37,.24),pale*.75)*(1.-.80*ring);
   let vein = min(abs(q.y-.06-.16*(noise(vec3f(q.x*2.6,1.,1.))-.5)-.03*noise(vec3f(q.x*19.,1.,1.))),abs(q.y+.17-.14*(noise(vec3f(q.x*3.,4.,1.))-.5)));
   let white = smoothstep(.020,.005,vein+.026*noise(vec3f(q*13.,2.))+.010*noise(vec3f(q*60.,2.)));
   return mix(body,vec3f(.70,.57,.45),white*.8);

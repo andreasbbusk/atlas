@@ -42,9 +42,6 @@ export const orbit = (name: WorldName, marks: Marks) =>
     (_, az, el, h, shift, fov, pitch) => around(name, az!, el!, 1 + Math.exp(h!), fov!, shift!, pitch!),
   )
 
-// The two viewpoints over the orbits. Every flight between worlds passes through one, and the
-// story changes worlds there, while both are points of light.
+// The one viewpoint over the orbits, where the story shows the zone and then leaves for Venus.
 export const near = (name: WorldName, marks: Marks) =>
   move(marks, (_, drift) => among(name, polar(98 + drift!, 40, 5.6), [0, -0.1, 0], 36, 0.4), { far: true })
-export const far = (name: WorldName, marks: Marks) =>
-  move(marks, (_, drift) => among(name, polar(150 + drift!, 24, 36), [0, -1, 0], 36, 0.42), { far: true })
