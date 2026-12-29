@@ -21,6 +21,8 @@ export type Frame = {
   // How far the viewer has turned the rover's head, and where on the rock the laser aims.
   glance?: number
   aim?: [number, number]
+  // How far the arm has been sent out to the rock, from 0 to 1.
+  out?: number
 }
 
 // The camera as every scene shader takes it: `Camera` in lib/camera.wgsl.

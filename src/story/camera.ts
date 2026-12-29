@@ -45,7 +45,7 @@ export type Camera = ReturnType<typeof cameraOf>
 
 // Narrow screens see a taller slice of the same width.
 export const lensAt = (fov: number, aspect: number) => Math.tan(fov / 2) * Math.min(2.3, Math.max(1, 1.5 / aspect))
-const WIDE = 1.15
+export const WIDE = 1.15
 // The world moves over for its words. On a narrow screen the words go underneath instead.
 export const shiftAt = (shift: number, aspect: number): [number, number] =>
   aspect < WIDE ? [0, shift * 0.6] : [shift, 0]

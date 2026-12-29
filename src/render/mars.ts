@@ -76,9 +76,9 @@ export function createMars(kit: Kit): Ground {
     ready: () => !!rover && !!stones && !!pick(FILES, get),
     at: (time): Vec => roverAt(time).at,
     flash: () => 0,
-    set({ time, elapsed, glance = 0, aim = AIM }, camera, cover) {
+    set({ time, elapsed, glance = 0, aim = AIM, out }, camera, cover) {
       const maps = pick(FILES, get)!
-      const { at, top, ahead, look, gone, arm, laser, dust } = roverAt(time)
+      const { at, top, ahead, look, gone, arm, laser, dust } = roverAt(time, out)
       const place = [...at, REACH]
       crater.unpack(maps.crater)
       delta.unpack(maps.delta)

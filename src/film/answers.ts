@@ -47,12 +47,13 @@ export function createAnswers() {
     tap: () => void (aim = eye ? aimAt(eye, through(hand, eye)) : aim),
     // A finger that lifts leaves its answer up for a moment.
     lift: (elapsed: number) => void (hand.at = Math.min(hand.at, elapsed - 2.6)),
-    step(delta: number, elapsed: number, moment: { camera: Camera; time: number }, aiming: boolean) {
-      const { camera, time } = moment
+    step(delta: number, elapsed: number, moment: { camera: Camera; time: number; met: boolean }, aiming: boolean) {
+      const { camera, time, met } = moment
       const slow = (rate: number) => 1 - Math.exp(-delta * rate)
       const fresh = ramp((4 - (elapsed - hand.at)) / 0.8)
-      const driving = curious(time)
-      if (driving || glance) turnHead(camera, time, driving * fresh, delta, slow)
+      // It has time for whoever reads about it, too, unless its arm is at work.
+      const free = met ? 1 : curious(time)
+      if (free || glance) turnHead(camera, time, free * fresh, delta, slow)
       if (aiming) aimLaser(camera, slow)
       else target.value = eye = undefined
     },

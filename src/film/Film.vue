@@ -10,6 +10,8 @@ import Ending from './Ending.vue'
 import Hints from './Hints.vue'
 import Names from './Names.vue'
 import PauseButton from './PauseButton.vue'
+import Reader from './Reader.vue'
+import Title from './Title.vue'
 import Words from './Words.vue'
 import { createAnswers } from './answers.ts'
 import { backdropAt } from './backdrop.ts'
@@ -17,6 +19,7 @@ import { createGaze } from './gaze.ts'
 import { type Label, nameLand, nameMap, nameWorlds, nameZones } from './labels.ts'
 import { playerKeys } from './keys.ts'
 import { createPlayer } from './player.ts'
+import { createReader, overHead } from './reader.ts'
 import { type Spot, place } from './screen.ts'
 
 const emit = defineEmits<{ fail: [] }>()
@@ -28,6 +31,8 @@ const { time, still, jumping, act, waits } = player
 const gaze = createGaze()
 const answers = createAnswers()
 const { target } = answers
+const reader = createReader()
+const { reading, look } = reader
 
 // The map opens from the ending, and closes back onto it.
 const map = createMap()
@@ -43,7 +48,9 @@ const leave = () => player.cut(length, () => (roaming.value = false))
 
 const shot = computed(() => shots[shotAt(now.value)]!)
 const ended = computed(() => time.value > length - 5)
-const line = computed(() => (ended.value ? undefined : lines.find((l) => time.value >= l.from && time.value < l.to)))
+const line = computed(() =>
+  ended.value || reading.value ? undefined : lines.find((l) => time.value >= l.from && time.value < l.to),
+)
 watchEffect(() => (document.title = `${roaming.value ? 'Map' : shot.value.title} · Atlas`))
 
 // ---------------------------------------------------------------- the viewer's hand
@@ -57,7 +64,7 @@ function point({ clientX: x, clientY: y, target }: PointerEvent) {
 }
 function press(event: PointerEvent) {
   const button = own(event.target)
-  if (roaming.value || !act.value || event.button || (button && !button.matches('.act'))) return
+  if (roaming.value || reading.value || !act.value || event.button || (button && !button.matches('.act'))) return
   finger.value = { x: event.clientX, y: event.clientY, at: act.value.at }
   // A tap on the picture aims as well. The button fires where it already aims.
   point(event)
@@ -70,18 +77,23 @@ function lift({ pointerType }: PointerEvent) {
   answers.lift(elapsed)
 }
 // Whoever scrolls means: go on.
-const push = ({ deltaY, ctrlKey }: WheelEvent) => void (deltaY > 8 && !ctrlKey && player.fire())
+const push = ({ deltaY, ctrlKey }: WheelEvent) => void (deltaY > 8 && !ctrlKey && !reading.value && player.fire())
 function again() {
   player.again()
   ;(document.activeElement as HTMLElement | null)?.blur()
 }
 const steer = playerKeys(player)
-const keys = (event: KeyboardEvent) => (roaming.value ? chart.value?.keys(event) : steer(event))
+function keys(event: KeyboardEvent) {
+  if (roaming.value) chart.value?.keys(event)
+  else if (!reading.value) steer(event)
+  else if (event.key === 'Escape') reader.close()
+}
 
 // ---------------------------------------------------------------- every frame
 const labels = shallowRef<Label[]>([])
 const notes = shallowRef<Label[]>([])
 const earth = shallowRef<Spot>()
+const offer = shallowRef<Spot>()
 let renderer: Awaited<ReturnType<typeof createRenderer>> | undefined
 let raf = 0
 let last = 0
@@ -99,15 +111,24 @@ function tell(delta: number) {
   player.step(delta)
   if (player.held()) gaze.reset(time.value)
   else gaze.step(delta, elapsed, player.rests(), coverAt(now.value), shot.value.ground === 'rings')
-  const frame = frameAt(now.value, gaze.rig())
+  reader.step(delta, !!act.value?.reads)
+  const story = frameAt(now.value, gaze.rig())
+  const frame = { ...story, camera: reader.camera(now.value, gaze.rig(), innerWidth / innerHeight) ?? story.camera }
   const { camera, zone } = frame
   const aims = waits.value ? act.value?.aims : undefined
-  if (!player.held()) answers.step(delta, elapsed, { camera, time: time.value }, aims === 'laser')
+  if (!player.held())
+    answers.step(
+      delta,
+      elapsed,
+      { camera, time: time.value, met: reading.value && look.value !== 'arm' },
+      aims === 'laser',
+    )
   if (aims === 'camera') view.value = { x: gaze.look[0], y: gaze.look[1] }
   labels.value = nameWorlds(camera, frame.chart, time.value)
   notes.value = [...nameZones(camera, zone), ...nameLand(camera, time.value)]
   earth.value = place('Earth', camera)
-  return player.held() ? frame : { ...frame, ...answers.given() }
+  offer.value = act.value?.reads && !reading.value ? overHead(camera, time.value) : undefined
+  return player.held() ? frame : { ...frame, ...answers.given(), out: reader.out() }
 }
 function tick(at: number) {
   raf = requestAnimationFrame(tick)
@@ -168,24 +189,25 @@ onUnmounted(() => {
 <template>
   <main
     class="stage"
-    :class="[{ ready, jumping, waiting: act }, !roaming && { spoken: line, ...backdropAt(now) }]"
+    :class="[{ ready, jumping, waiting: act && !reading }, !roaming && { spoken: line, ...backdropAt(now) }]"
     @pointerdown="press"
     @pointermove="point"
     @pointerup="lift"
     @pointercancel="lift"
     @wheel.passive="push"
-    @contextmenu="act && $event.preventDefault()"
+    @contextmenu="act && !reading && $event.preventDefault()"
   >
     <canvas ref="canvas" role="img" :aria-label="roaming ? 'The solar system' : shot.name" />
     <SolarMap v-if="roaming" ref="chart" :map="map" :labels="labels" @leave="leave" />
     <template v-else>
-      <h1 :class="{ shown: ready && time < 1.2 }">The Goldilocks Paradox</h1>
+      <Title :shown="ready && time < 1.2" />
       <Hints :time="time" :act="act" :view="view" :film="canvas" :target="target" :earth="earth" />
       <Names :labels="labels" :notes="notes" />
       <Words :line="line" />
       <Ending :shown="ended" @roam="roam" @again="again" />
-      <ActButton :act="ready ? act : undefined" :finger="finger" @fire="player.fire()" />
-      <PauseButton v-model="still" :told="time / length" />
+      <ActButton :act="ready && !reading ? act : undefined" :finger="finger" @fire="player.fire()" />
+      <Reader :offer="offer" :reader="reader" />
+      <PauseButton v-if="!reading" v-model="still" :told="time / length" />
     </template>
   </main>
 </template>
@@ -225,26 +247,6 @@ canvas {
   --ink: #2b1c0b;
   --paper: #f8ecd4;
   --shade: 0 0 22px #f3dcb0cc, 0 0 2px #f3dcb066;
-}
-
-h1 {
-  position: absolute;
-  inset: 9.5vh 0 auto;
-  text-align: center;
-  font-size: clamp(3rem, min(8.2vw, 15.5vh), 10rem);
-  text-wrap: balance;
-  opacity: 0;
-  translate: 0 -10px;
-  transition:
-    opacity 0.35s,
-    translate 0.35s;
-}
-h1.shown {
-  opacity: 1;
-  translate: 0 0;
-  transition:
-    opacity 1.4s ease-out 0.2s,
-    translate 1.4s var(--out) 0.2s;
 }
 
 /* A graduated filter, as over any bright sky: down on a world it is too pale for light words. */

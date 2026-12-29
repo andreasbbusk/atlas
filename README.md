@@ -17,15 +17,16 @@ To preview the production build, run `npm run build` followed by `npm run previe
 
 ## Controls
 
-| Input                                               | Action                                                                                                                                                                  |
-| --------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Press anywhere, Space, Enter or a turn of the wheel | Carry out the act on screen                                                                                                                                             |
-| Move the pointer, or drag on a touch screen         | Look around a little while the story waits. Among the ice of the rings, look around freely. The rover looks your way, and the picture and the laser aim where you point |
-| Arrow keys, Page Up / Down                          | Previous or next act                                                                                                                                                    |
-| Space between acts, or the pause button             | Pause. The ring shows how far the story has come                                                                                                                        |
-| Home / End                                          | Opening or ending                                                                                                                                                       |
-| Explore the map                                     | From the ending. Leaving the map returns there                                                                                                                          |
-| On the map                                          | Choose a world to fly there. Drag turns, wheel or pinch zooms, Escape goes back. Venus and Mars can be landed on                                                        |
+| Input                                               | Action                                                                                                                                                                                            |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Press anywhere, Space, Enter or a turn of the wheel | Carry out the act on screen                                                                                                                                                                       |
+| Move the pointer, or drag on a touch screen         | Look around a little while the story waits. Among the ice of the rings, look around freely. The rover looks your way, and the picture and the laser aim where you point                           |
+| Arrow keys, Page Up / Down                          | Previous or next act                                                                                                                                                                              |
+| Space between acts, or the pause button             | Pause. The ring shows how far the story has come                                                                                                                                                  |
+| Home / End                                          | Opening or ending                                                                                                                                                                                 |
+| Read about the rover                                | On Mars, before leaving for Saturn. A short and a long version. Words with a target turn the camera to that part of the rover, and the arm reaches out to the rock, Escape or the cross goes back |
+| Explore the map                                     | From the ending. Leaving the map returns there                                                                                                                                                    |
+| On the map                                          | Choose a world to fly there. Drag turns, wheel or pinch zooms, Escape goes back. Venus and Mars can be landed on                                                                                  |
 
 ## How it is built
 
@@ -49,7 +50,7 @@ The picture is a function of one number: the film's time in seconds. Four folder
 - A scene is drawn at 45 to 60% of the screen's pixels, and [history.ts](src/render/history.ts) rebuilds the rest over time. [quality.ts](src/render/quality.ts) lowers that share when frames run long.
 - Maps load for the world in view and the ones beside it, and are freed after. They upload in strips, so they never stall the picture.
 
-**The film.** [Film.vue](src/film/Film.vue) holds the frame loop and connects the parts. [player.ts](src/film/player.ts) is the clock and the acts, [gaze.ts](src/film/gaze.ts) looks around while the story waits, and [answers.ts](src/film/answers.ts) is what the pointer touches: the rover's head and the laser.
+**The film.** [Film.vue](src/film/Film.vue) holds the frame loop and connects the parts. [player.ts](src/film/player.ts) is the clock and the acts, [gaze.ts](src/film/gaze.ts) looks around while the story waits, and [answers.ts](src/film/answers.ts) is what the pointer touches: the rover's head and the laser. [article.ts](src/film/article.ts) is the text to read on Mars, and [reader.ts](src/film/reader.ts) takes the camera from the story to the parts it speaks of, and back.
 
 To work on one moment, open `#venus`, `#mars`, `#saturn` or `#home`. In the console `story(300)` holds an exact second, and `story(300, true)` plays on from it.
 
