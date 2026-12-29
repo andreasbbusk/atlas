@@ -47,8 +47,25 @@ export const valleyFrom = (t: number, az: number, el: number, away: number, rise
 // Metres a second.
 const speedAt = (t: number) => (along(t + 0.05) - along(t - 0.05)) * 1000
 
-// The rover at a second of the Mars shot.
-export function roverOn(t: number) {
+const FOLDED: Vec = [1.05, -3.32, -3.32]
+// The arm all the way out, for whoever reads about it: from folded to over the rock, then straight down
+// until its tools are four centimetres off the stone. Shoulder, elbow and wrist.
+export const reachOf = (out: number) =>
+  FOLDED.map((folded, k) =>
+    curve(
+      [
+        [0, folded],
+        [0.65, [0.8, -2.45, -Math.PI][k]!],
+        [1, [0.52, -2.54, -Math.PI][k]!],
+      ],
+      out,
+    ),
+  ) as Vec
+// From here on the story has folded the arm, and it is free to reach.
+const FREE = 86.5
+
+// The rover at a second of the Mars shot. `out` is how far the arm has been sent out to the rock.
+export function roverOn(t: number, out = 0) {
   const s = along(t)
   const { x, z, ahead } = wayAt(s)
   // It rests on all six wheels: level the body with the ground under its corners.
@@ -60,6 +77,24 @@ export function roverOn(t: number) {
   const pitch = (front - back) / 0.0226 + rattle * Math.sin(s * 1900)
   const roll = (one - other) / 0.022 + rattle * Math.sin(s * 1370 + 1)
   const top = unit(mix(mix(Y, ahead, 1, -pitch), side, 1, -roll))
+  // Shoulder, elbow and wrist: folded for the road, then reaching down to the rock.
+  const told = (
+    [
+      [FOLDED[0], 1.1],
+      [FOLDED[1], -2.44],
+      [FOLDED[2], -Math.PI],
+    ] as const
+  ).map(([from, to]) =>
+    curve(
+      [
+        [73.1, from],
+        [77.1, to],
+        [83.9, to],
+        [86.8, from],
+      ],
+      t,
+    ),
+  ) as Vec
   return {
     // The wheels sink a centimetre into the sand.
     at: [x, (front + back + one + other) / 4 - 0.0001, z] as Vec,
@@ -78,24 +113,7 @@ export function roverOn(t: number) {
       t,
     ),
     gone: (s + LONG) * 100,
-    // Shoulder, elbow and wrist: folded for the road, then reaching down to the rock.
-    arm: (
-      [
-        [1.05, 1.1],
-        [-3.32, -2.44],
-        [-3.32, -Math.PI],
-      ] as const
-    ).map(([from, to]) =>
-      curve(
-        [
-          [73.1, from],
-          [77.1, to],
-          [83.9, to],
-          [86.8, from],
-        ],
-        t,
-      ),
-    ) as Vec,
+    arm: mix(told, mix(reachOf(t < FREE ? 0 : out), FOLDED, 1, -1), 1, 1),
     dust: Math.min(1, speedAt(t) / 0.6),
     laser: laserAt(t),
   }

@@ -96,5 +96,5 @@ function flashAt(t: number) {
   return [eye[0] + x, 50, eye[2] + z, light]
 }
 
-export const roverAt = (time: number) => roverOn(since('mars', time))
+export const roverAt = (time: number, out?: number) => roverOn(since('mars', time), out)
 export const curious = (time: number) => curiousOn(since('mars', time))

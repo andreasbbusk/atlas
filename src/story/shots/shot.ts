@@ -10,8 +10,8 @@ export type Effect =
 
 // What the viewer does. The story waits at this second for a press, and then plays on by itself.
 // `say` is the only instruction given.
-// Some of them the viewer aims.
-export type Act = { at: number; say: string; aims?: 'camera' | 'laser' }
+// Some of them the viewer aims. At one there is also something to read.
+export type Act = { at: number; say: string; aims?: 'camera' | 'laser'; reads?: boolean }
 
 export type Shot = World & {
   id: 'earth' | 'venus' | 'mars' | 'saturn' | 'home'

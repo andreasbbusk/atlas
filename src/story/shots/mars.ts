@@ -65,6 +65,6 @@ export const mars: Shot = {
   acts: [
     { at: 25.8, say: 'Bring the water back' },
     { at: 68.2, say: 'Fire the laser', aims: 'laser' },
-    { at: 86.8, say: 'Go to Saturn' },
+    { at: 86.8, say: 'Go to Saturn', reads: true },
   ],
 }
